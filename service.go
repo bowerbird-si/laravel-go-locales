@@ -151,7 +151,8 @@ func (s *Service) IsProtected(ctx context.Context, locale Arg) bool {
 // Locales::info($locale = null).
 //
 // nil is the current locale. An empty code, "0" and a locale the project doesn't publish are an
-// error that matches [ErrUnknownLocale].
+// error that matches [ErrUnknownLocale]. The code of a LocaleData is taken as it is, and an alias
+// is resolved to its code, as PHP's fromAlias() does.
 func (s *Service) Info(ctx context.Context, locale Arg) (LocaleData, error) {
 	switch kindOf(locale) {
 	case nullKind:
@@ -160,10 +161,16 @@ func (s *Service) Info(ctx context.Context, locale Arg) (LocaleData, error) {
 		return LocaleData{}, invalidArgument(locale)
 	}
 	code, ok := s.index.canonical(locale)
-	if !ok || !isLocale(code) {
+	switch {
+	case ok && !s.publishes(code):
+		// PHP checks the code it resolved to, and names that one: an alias of a code the project
+		// doesn't publish makes the two differ.
+		return LocaleData{}, &UnknownLocaleError{Locale: code}
+	case !ok:
 		return LocaleData{}, &UnknownLocaleError{Locale: named(locale)}
 	}
-	// PHP names the locale in the current locale as the application uses it, alias included.
+	// PHP names the locale in the current locale as the application uses it, alias included. The
+	// code is resolved once more, as one() does for a LocaleData whose code is an alias.
 	return s.names.One(s.Current(ctx, true), code)
 }
 

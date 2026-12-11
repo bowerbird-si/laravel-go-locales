@@ -193,7 +193,7 @@ The `locales` package imports the standard library only; `laravellocales` adds L
 tested on 64-bit platforms and on 32-bit ones (`GOARCH=386`).
 
 <!-- kit:counts -->
-51 tests · 4,147 PHP fixtures (counted by `kit readme`)
+53 tests · 4,147 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

@@ -577,6 +577,134 @@ func TestALocaleOfAnotherTypeIsNoLocale(t *testing.T) {
 	}
 }
 
+// The answers PHP 8.5.12 gave when it was run against the packages at their pins, for a
+// LocaleData whose code is an alias or no locale. PHP takes the code of a LocaleData as it is
+// everywhere but in info(), which checks it again as a string.
+func TestTheDataOfALocaleIsTakenAsItIs(t *testing.T) {
+	root := t.TempDir()
+	for _, file := range []string{"de-CH.json", "fr.json", "en.json"} {
+		write(t, filepath.Join(root, file), "{}")
+	}
+	svc := locales.New(locales.Application{Locale: "fr", FallbackLocale: "en", LangPath: root},
+		locales.Aliases{{Canonical: "de_CH", Alias: "de-CH"}, {Canonical: "fr", Alias: "fr_FR"}})
+	ctx := t.Context()
+	data := func(code, alias string) locales.LocaleData {
+		return locales.LocaleData{Code: code, Alias: alias, Native: "n", Localized: "l"}
+	}
+
+	// info() resolves the code once more: the data of an alias names its locale.
+	for _, want := range []struct {
+		code, alias string
+		data        locales.LocaleData
+	}{
+		{"de-CH", "x", locales.LocaleData{Code: "de_CH", Alias: "de-CH", Native: "Deutsch (Schweiz)", Localized: "Allemand (Suisse)"}},
+		{"fr_FR", "whatever", locales.LocaleData{Code: "fr", Alias: "fr_FR", Native: "Français", Localized: "Français"}},
+	} {
+		if got, err := svc.Info(ctx, data(want.code, want.alias)); err != nil || got != want.data {
+			t.Errorf("Info of the data of %s gives %v, %v; want %v", want.code, got, err, want.data)
+		}
+	}
+	for code, message := range map[string]string{"xx": "Unknown locale: xx", "": "Unknown locale: ", "0": "Unknown locale: 0"} {
+		if _, err := svc.Info(ctx, data(code, "x")); err == nil || err.Error() != message {
+			t.Errorf("Info of the data of %q gives %v, want %q", code, err, message)
+		}
+	}
+
+	// Everywhere else the code is taken as it is: an alias is no locale there.
+	if svc.IsAvailable(ctx, data("de-CH", "x")) {
+		t.Error("the data of an alias is available")
+	}
+	if svc.IsInstalled(ctx, data("de-CH", "x")) {
+		t.Error("the data of an alias is installed")
+	}
+	if !svc.IsInstalled(ctx, data("de_CH", "x")) {
+		t.Error("the data of de_CH isn't installed")
+	}
+	if svc.IsProtected(ctx, data("fr_FR", "x")) || !svc.IsProtected(ctx, data("fr", "x")) {
+		t.Error("the data of fr_FR is protected or the data of fr isn't")
+	}
+	if code, ok := svc.FromAlias(ctx, data("de-CH", "x")); !ok || code != "de-CH" {
+		t.Errorf("FromAlias of the data of an alias gives %q, %v; want the code as it is", code, ok)
+	}
+	if alias, ok := svc.ToAlias(ctx, data("de_CH", "x")); !ok || alias != "x" {
+		t.Errorf("ToAlias of the data gives %q, %v; want the alias as it is", alias, ok)
+	}
+	if _, change := svc.Set(ctx, data("de-CH", "x")); change != nil {
+		t.Errorf("Set of the data of an alias changed %v", change)
+	}
+	if next, change := svc.Set(ctx, data("de_CH", "x")); change == nil || change.Locale != "de_CH" || svc.Current(next, false) != "de_CH" {
+		t.Errorf("Set of the data of de_CH changed %v", change)
+	}
+	if got, want := svc.Installed(ctx, true), []string{"de-CH", "en", "fr_FR"}; !slices.Equal(got, want) {
+		t.Errorf("Installed gives %q, want %q", got, want)
+	}
+	if got, want := svc.Installed(ctx, false), []string{"de_CH", "en", "fr"}; !slices.Equal(got, want) {
+		t.Errorf("Installed by code gives %q, want %q", got, want)
+	}
+}
+
+// The answers PHP 8.5.12 gave for an alias whose code isn't a locale, and for an alias that is
+// another locale's code: the alias map is flipped as it is, and info() names the code it
+// resolved to.
+func TestAliasesOfOtherCodesAnswerAsPHPDoes(t *testing.T) {
+	root := t.TempDir()
+	for _, file := range []string{"xx.json", "fr.json", "en.json", "sv.json"} {
+		write(t, filepath.Join(root, file), "{}")
+	}
+	// zzz isn't a locale, and sv's alias is the code of French.
+	svc := locales.New(locales.Application{Locale: "fr", FallbackLocale: "en", LangPath: root},
+		locales.Aliases{{Canonical: "zzz", Alias: "xx"}, {Canonical: "sv", Alias: "fr"}})
+	ctx := t.Context()
+
+	if code, ok := svc.FromAlias(ctx, "xx"); !ok || code != "zzz" {
+		t.Errorf("FromAlias of xx gives %q, %v; want zzz", code, ok)
+	}
+	for code, want := range map[string]string{"zzz": "xx", "xx": "xx"} {
+		if alias, ok := svc.ToAlias(ctx, code); !ok || alias != want {
+			t.Errorf("ToAlias of %s gives %q, %v; want %s", code, alias, ok, want)
+		}
+	}
+	for code, want := range map[string]bool{"xx": false, "zzz": false, "fr": true, "sv": true} {
+		if got := svc.IsAvailable(ctx, code); got != want {
+			t.Errorf("IsAvailable of %s gives %v, want %v", code, got, want)
+		}
+	}
+	for _, code := range []string{"xx", "zzz"} {
+		if _, err := svc.Info(ctx, code); err == nil || err.Error() != "Unknown locale: zzz" {
+			t.Errorf("Info of %s gives %v, want Unknown locale: zzz", code, err)
+		}
+	}
+	// sv is aliased fr, so the current locale fr is sv: it is named in Swedish, under its alias.
+	for _, locale := range []locales.Arg{"sv", nil} {
+		got, err := svc.Info(ctx, locale)
+		if want := (locales.LocaleData{Code: "sv", Alias: "fr", Native: "Svenska", Localized: "Svenska"}); err != nil || got != want {
+			t.Errorf("Info of %v gives %v, %v; want %v", locale, got, err, want)
+		}
+	}
+	if got := svc.Current(ctx, true); got != "fr" {
+		t.Errorf("Current gives %q, want fr", got)
+	}
+	if got := svc.Current(ctx, false); got != "sv" {
+		t.Errorf("Current by code gives %q, want sv", got)
+	}
+	for aliased, want := range map[bool][]string{true: {"en", "fr"}, false: {"en", "sv"}} {
+		if got := svc.Installed(ctx, aliased); !slices.Equal(got, want) {
+			t.Errorf("Installed(%v) gives %q, want %q", aliased, got, want)
+		}
+	}
+	if got := svc.Protects(ctx, true); !slices.Equal(got, []string{"fr", "en"}) {
+		t.Errorf("Protects gives %q, want fr and en", got)
+	}
+	installed, err := svc.Data().Installed(ctx)
+	if err != nil || len(installed) != 2 || installed[0].Code != "en" || installed[0].Alias != "en" ||
+		installed[1].Code != "sv" || installed[1].Alias != "fr" {
+		t.Errorf("Data().Installed gives %v, %v; want en as en and sv as fr", installed, err)
+	}
+	if all, err := svc.Data().Available(ctx); err != nil || len(all) != 129 {
+		t.Errorf("Data().Available gives %d locales, %v; want 129", len(all), err)
+	}
+}
+
 // sweepMethods names the sweep ids of the oracle after the lookups they call.
 var sweepMethods = map[string]string{
 	"is-available": "isAvailable", "is-installed": "isInstalled", "is-protected": "isProtected",
