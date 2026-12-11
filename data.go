@@ -83,6 +83,9 @@ func loadTables() *nameTables {
 	}
 	t.byCode = make(map[string]int, len(native))
 	for _, pair := range native {
+		if len(pair) != 2 {
+			corrupt(fmt.Sprintf("%s.json has a row that isn't a code and a name", NativeDisplay))
+		}
 		if _, seen := t.byCode[pair[0]]; seen {
 			corrupt(fmt.Sprintf("%s.json names %s twice", NativeDisplay, pair[0]))
 		}
@@ -108,6 +111,9 @@ func loadTables() *nameTables {
 		file := &nameFile{names: make([]string, len(t.codes))}
 		placed := make([]bool, len(t.codes))
 		for _, pair := range pairs {
+			if len(pair) != 2 {
+				corrupt(fmt.Sprintf("%s.json has a row that isn't a code and a name", display))
+			}
 			i, ok := t.byCode[pair[0]]
 			if !ok {
 				corrupt(fmt.Sprintf("%s.json names %s, which %s.json doesn't", display, pair[0], NativeDisplay))
