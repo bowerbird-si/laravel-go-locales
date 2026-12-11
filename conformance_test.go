@@ -2,6 +2,7 @@ package locales_test
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,8 +21,9 @@ import (
 const fixturesDir = "testdata/conformance"
 
 // compare is one test's record of the fixture cases it has compared, so that each test can say
-// it compared a whole group and none is left out. Every case it compares is claimed once for
-// the whole package: TestMain fails the run when a case was compared twice or not at all.
+// it compared a whole group and none is left out. Every comparison is counted for the whole
+// package: a case that is compared again fails the test that does it, and TestMain fails a full
+// run when a case was compared by no test.
 type compare struct {
 	t     *testing.T
 	cases fixtures.Set
@@ -39,10 +41,15 @@ func (c *compare) claim(id string) {
 	c.ids[id] = true
 	claims.Lock()
 	defer claims.Unlock()
-	if test, ok := claims.byCase[id]; ok && test != c.t.Name() {
-		c.t.Errorf("case %s is compared by %s and by %s", id, test, c.t.Name())
+	seen := claims.byCase[id]
+	if seen.times > 0 {
+		if seen.test != c.t.Name() {
+			c.t.Errorf("case %s is compared by %s and by %s", id, seen.test, c.t.Name())
+		} else {
+			c.t.Errorf("case %s is compared twice by %s", id, c.t.Name())
+		}
 	}
-	claims.byCase[id] = c.t.Name()
+	claims.byCase[id] = comparison{test: c.t.Name(), times: seen.times + 1}
 }
 
 // get is the value of a case.
@@ -73,16 +80,26 @@ func (c *compare) want(n int) {
 	}
 }
 
-// claims is every fixture case a test of this package has compared, with the test that did.
+// comparison is one comparison of a fixture case: the test that made it and how many were made.
+type comparison struct {
+	test  string
+	times int
+}
+
+// claims is every comparison of a fixture case the tests of this package have made.
 var claims = struct {
 	sync.Mutex
-	byCase map[string]string
-}{byCase: map[string]string{}}
+	byCase map[string]comparison
+}{byCase: map[string]comparison{}}
 
-// TestMain runs the tests, then holds the package to its word: the tests compare every fixture
-// case, and each exactly once.
+// TestMain runs the tests. A full run is then held to the package's word: the tests compare
+// every fixture case, and each exactly once. A run that selects its tests, with -run or -skip,
+// is left to the tests that ran.
 func TestMain(m *testing.M) {
 	code := m.Run()
+	if !fullRun() {
+		os.Exit(code)
+	}
 	set, err := fixtures.All(fixturesDir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "the fixtures:", err)
@@ -119,6 +136,17 @@ func TestMain(m *testing.M) {
 		code = 1
 	}
 	os.Exit(code)
+}
+
+// fullRun says whether every test runs: no pattern selects them with -run or leaves them out
+// with -skip.
+func fullRun() bool {
+	for _, name := range []string{"test.run", "test.skip"} {
+		if selected := flag.Lookup(name); selected != nil && selected.Value.String() != "" {
+			return false
+		}
+	}
+	return true
 }
 
 // The fixtures are the format this runner reads, and there are as many as the owner counts.
@@ -193,9 +221,12 @@ func TestConformanceNativeEdges(t *testing.T) {
 		{"native", locales.NativeDisplay},
 		{"unknown", "qwerty"},
 	}
+	expected := map[string]any{}
 	for _, input := range inputs {
 		for _, sort := range sorts {
-			c.equal("native:get:"+input.id+":"+sort.name, pairs(locales.NativeNames(input.display, sort.by)))
+			id := "native:get:" + input.id + ":" + sort.name
+			expected[id] = c.get(id)
+			fixtures.Equal(t, pairs(locales.NativeNames(input.display, sort.by)), expected[id], id)
 		}
 	}
 	c.equal("native:get:enum:key", pairs(locales.NativeNames(locales.French.String(), locales.SortByKey)))
@@ -206,7 +237,7 @@ func TestConformanceNativeEdges(t *testing.T) {
 		t.Error("PHP reads the English names through ../data/en; the case says it doesn't")
 	}
 	path := locales.NativeNames("../data/en", locales.SortByNone)
-	fixtures.Equal(t, pairs(path), c.get("native:get:null:none"), "native:get:path: a path-like locale gives the native names")
+	fixtures.Equal(t, pairs(path), expected["native:get:null:none"], "native:get:path: a path-like locale gives the native names")
 	c.claim("native:get:path")
 	if slices.Equal(path, locales.NativeNames("en", locales.SortByNone)) {
 		t.Error("a path-like locale gives the English names, as it does in PHP and must not here")
