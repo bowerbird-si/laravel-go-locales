@@ -10,65 +10,110 @@ import (
 // glob() reads them: the entries directly in the directory by name, then the *.json files one
 // level below its vendor directory.
 //
-// An entry whose name starts with a dot is skipped, as glob() skips it. An entry that leads out
-// of the project root, a link included, is left out and never followed: PHP throws a
-// SourcePathException for it, because its filesystem helper writes there too. A directory that
-// can't be read has no entries.
+// An entry whose name starts with a dot is skipped, as glob() skips it, and so is one whose name
+// can't be a locale: it isn't resolved. The vendor directory and every entry are used only where
+// they lead inside the boundary, and a directory is read through the path the system resolved it
+// to, never through a link. PHP throws a SourcePathException for an entry that leads out of the
+// project root, a link included, because its filesystem helper writes there too; the port leaves
+// it out and never follows it. A directory that can't be read has no entries.
 func (s *Service) discovered() []string {
 	lang, boundary := s.directories()
 	if lang == "" {
 		return nil
 	}
 	var names []string
-	for _, path := range entries(lang, boundary) {
-		names = append(names, stem(path))
+	for _, entry := range entries(lang, boundary, s.counts) {
+		names = append(names, stem(entry.name))
 	}
-	for _, pkg := range entries(filepath.Join(lang, "vendor"), boundary) {
-		for _, path := range entries(pkg, boundary) {
-			if strings.HasSuffix(path, ".json") {
-				names = append(names, stem(path))
+	// PHP checks the vendor directory as it checks an entry before it looks inside.
+	if vendor, ok := resolved(filepath.Join(lang, "vendor"), boundary); ok {
+		for _, pkg := range entries(vendor, boundary, nil) {
+			for _, file := range entries(pkg.target, boundary, s.jsonFile) {
+				names = append(names, stem(file.name))
 			}
 		}
 	}
 	return names
 }
 
-// directories is the language directory as the system resolves it, and the directory its entries
-// may lead to: the project root when the language directory is inside it, and the language
-// directory itself otherwise. Both are empty when the language directory doesn't resolve.
+// counts says whether an entry of the language directory can give an installed locale: the value
+// its name stands for, without its last extension, is published by code or by alias, as
+// installed() keeps it. The value is a code an alias is configured for, where the name is an
+// alias of an alias.
+func (s *Service) counts(name string) bool {
+	name = stem(name)
+	return s.publishes(s.format(name, false)) || s.publishes(s.format(name, true))
+}
+
+// jsonFile says whether a file of a vendor package can give a locale: its name ends in .json
+// and counts.
+func (s *Service) jsonFile(name string) bool {
+	return strings.HasSuffix(name, ".json") && s.counts(name)
+}
+
+// directories is the language directory as the system resolves it, and the directory it and its
+// entries may lead to: the project root when there is one, and the language directory itself
+// otherwise, so that an application can keep its translations anywhere.
+//
+// Both are empty when the service reads no directory: the language path is empty, it doesn't
+// resolve, or it leads out of the project root. PHP throws a SourcePathException for the last,
+// and the port finds nothing installed there.
 func (s *Service) directories() (lang, boundary string) {
+	if s.app.LangPath == "" {
+		return "", ""
+	}
 	var err error
 	if lang, err = resolve(s.app.LangPath); err != nil {
 		return "", ""
 	}
-	boundary = lang
 	if s.app.ProjectRoot == "" {
-		return lang, boundary
+		return lang, lang
 	}
-	if root, err := resolve(s.app.ProjectRoot); err == nil && within(root, lang) {
-		boundary = root
+	root, err := resolve(s.app.ProjectRoot)
+	if err != nil || !within(root, lang) {
+		return "", ""
 	}
-	return lang, boundary
+	return lang, root
 }
 
-// entries lists the paths of a directory whose names don't start with a dot and that resolve
-// inside boundary, by name. A directory that can't be read has none.
-func entries(directory, boundary string) []string {
-	dir, err := os.ReadDir(directory)
+// entry is one entry of a directory: its name, and the path it leads to once the system has
+// resolved its links.
+type entry struct {
+	name   string
+	target string
+}
+
+// entries lists the entries of a directory, by name, whose name doesn't start with a dot, that
+// keep accepts and that lead inside boundary. keep is nil for a directory whose entries are all
+// wanted. A name that can't give a locale isn't resolved, and a directory that can't be read has
+// no entries.
+func entries(directory, boundary string, keep func(name string) bool) []entry {
+	dir, err := readDir(directory)
 	if err != nil {
 		return nil
 	}
-	var paths []string
-	for _, entry := range dir {
-		if strings.HasPrefix(entry.Name(), ".") {
+	var entries []entry
+	for _, dir := range dir {
+		if strings.HasPrefix(dir.Name(), ".") || keep != nil && !keep(dir.Name()) {
 			continue
 		}
-		path := filepath.Join(directory, entry.Name())
-		if target, err := resolve(path); err == nil && within(boundary, target) {
-			paths = append(paths, path)
+		if target, ok := resolved(filepath.Join(directory, dir.Name()), boundary); ok {
+			entries = append(entries, entry{name: dir.Name(), target: target})
 		}
 	}
-	return paths
+	return entries
+}
+
+// readDir lists a directory. The tests count the directories the service reads.
+var readDir = os.ReadDir
+
+// resolved is the path as the system resolves it, links included, when it leads inside boundary.
+func resolved(path, boundary string) (string, bool) {
+	target, err := resolve(path)
+	if err != nil || !within(boundary, target) {
+		return "", false
+	}
+	return target, true
 }
 
 // resolve is a path as the system resolves it, links included.
@@ -80,15 +125,18 @@ func resolve(path string) (string, error) {
 	return filepath.EvalSymlinks(absolute)
 }
 
-// within says whether path is root or lies below it.
+// within says whether path is root or lies below it. Both are resolved paths.
 func within(root, path string) bool {
-	return path == root || strings.HasPrefix(path, root+string(filepath.Separator))
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false // another volume
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// stem is a path's name without its last extension. PHP: pathinfo($path, PATHINFO_FILENAME), where
+// stem is a name without its last extension. PHP: pathinfo($path, PATHINFO_FILENAME), where
 // en.json is en, en.json.bak is en.json and .hidden is empty.
-func stem(path string) string {
-	name := filepath.Base(path)
+func stem(name string) string {
 	if dot := strings.LastIndexByte(name, '.'); dot >= 0 {
 		return name[:dot]
 	}

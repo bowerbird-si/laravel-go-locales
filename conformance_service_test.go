@@ -344,11 +344,106 @@ func TestInstalledReadsAnyDirectoryItIsGiven(t *testing.T) {
 	}
 }
 
+// The vendor directory that leads out of the boundary is left out as a whole, whatever it leads
+// to: a package in it that leads back in counts for nothing.
+func TestAVendorDirectoryOutOfTheBoundaryIsLeftOut(t *testing.T) {
+	ctx := t.Context()
+	base := t.TempDir()
+	lang := filepath.Join(base, "project", "lang")
+	mkdir(t, filepath.Join(lang, "vendor-pkg"))
+	write(t, filepath.Join(lang, "vendor-pkg", "ja.json"), "{}")
+	outside := filepath.Join(base, "outside")
+	mkdir(t, filepath.Join(outside, "pkg"))
+	write(t, filepath.Join(outside, "pkg", "sv.json"), "{}")
+	if err := os.Symlink(filepath.Join(lang, "vendor-pkg"), filepath.Join(outside, "back")); err != nil {
+		t.Skipf("links aren't available: %v", err)
+	}
+	if err := os.Symlink(outside, filepath.Join(lang, "vendor")); err != nil {
+		t.Skipf("links aren't available: %v", err)
+	}
+	for _, app := range []locales.Application{
+		{Locale: "en", FallbackLocale: "en", LangPath: lang},
+		{Locale: "en", FallbackLocale: "en", LangPath: lang, ProjectRoot: filepath.Join(base, "project")},
+	} {
+		if got, want := locales.New(app, nil).Installed(ctx, false), []string{"en"}; !slices.Equal(got, want) {
+			t.Errorf("Installed with vendor as a link out gives %q, want %q", got, want)
+		}
+	}
+}
+
 // write puts content into a file.
 func write(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The language directory is held to the project root: one that leads out of it, a link
+// included, gives no installed locale, as PHP throws a SourcePathException for it. An empty
+// language path reads nothing, and a project root that is the filesystem root holds everything.
+func TestTheLanguageDirectoryIsHeldToTheProject(t *testing.T) {
+	ctx := t.Context()
+	en := func(app locales.Application) *locales.Service {
+		return locales.New(locales.Application{Locale: "en", FallbackLocale: "en", LangPath: app.LangPath, ProjectRoot: app.ProjectRoot}, nil)
+	}
+	base := t.TempDir()
+	outside := filepath.Join(base, "outside")
+	mkdir(t, outside)
+	write(t, filepath.Join(outside, "fr.json"), "{}")
+	root := filepath.Join(base, "project")
+	mkdir(t, root)
+	if err := os.Symlink(outside, filepath.Join(root, "lang")); err != nil {
+		t.Skipf("links aren't available: %v", err)
+	}
+	lang := filepath.Join(root, "lang")
+
+	// The language directory is a link out of the project: nothing in it counts, so it can't
+	// make a locale installed, and Set changes nothing.
+	held := en(locales.Application{LangPath: lang, ProjectRoot: root})
+	if got, want := held.Installed(ctx, false), []string{"en"}; !slices.Equal(got, want) {
+		t.Errorf("Installed gives %q, want %q: the language directory leads out of the project", got, want)
+	}
+	if _, change := held.Set(ctx, "fr"); change != nil {
+		t.Errorf("Set of fr changed %v through a language directory outside the project", change)
+	}
+	// The same directory is read when it is the root of its own.
+	own := en(locales.Application{LangPath: lang})
+	if got, want := own.Installed(ctx, false), []string{"en", "fr"}; !slices.Equal(got, want) {
+		t.Errorf("Installed gives %q, want %q from a language directory that is its own root", got, want)
+	}
+
+	// An entry that leads out of the project doesn't count, and a sibling whose name has the
+	// project's name as its prefix is outside it.
+	project := filepath.Join(base, "project-root")
+	lang = filepath.Join(project, "lang")
+	mkdir(t, lang)
+	write(t, filepath.Join(lang, "de.json"), "{}")
+	sibling := filepath.Join(base, "project-root-other")
+	mkdir(t, sibling)
+	write(t, filepath.Join(sibling, "fr.json"), "{}")
+	if err := os.Symlink(sibling, filepath.Join(lang, "sv")); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := en(locales.Application{LangPath: lang, ProjectRoot: project}).Installed(ctx, false), []string{"de", "en"}; !slices.Equal(got, want) {
+		t.Errorf("Installed gives %q, want %q", got, want)
+	}
+
+	// The filesystem root holds everything, a link to another directory included.
+	if got, want := en(locales.Application{LangPath: lang, ProjectRoot: string(filepath.Separator)}).Installed(ctx, false), []string{"de", "en", "sv"}; !slices.Equal(got, want) {
+		t.Errorf("Installed with the filesystem root as the project gives %q, want %q", got, want)
+	}
+
+	// An empty language path reads nothing, not even the working directory.
+	work := t.TempDir()
+	mkdir(t, filepath.Join(work, "lang"))
+	write(t, filepath.Join(work, "fr.json"), "{}")
+	t.Chdir(work)
+	if got, want := en(locales.Application{}).Installed(ctx, false), []string{"en"}; !slices.Equal(got, want) {
+		t.Errorf("Installed with an empty language path gives %q, want %q", got, want)
+	}
+	if got, want := en(locales.Application{LangPath: "."}).Installed(ctx, false), []string{"en", "fr"}; !slices.Equal(got, want) {
+		t.Errorf("Installed with the working directory as the language path gives %q, want %q", got, want)
 	}
 }
 

@@ -487,10 +487,13 @@ tests = [
 id = "locales.installed.outside-root"
 upstream = "Locales::installed() throws SourcePathException for an entry of the language directory that leads out of base_path(), a linked directory included"
 status = "diverged"
-reason = "PHP throws a SourcePathException for an entry of the language directory that leads out of the project root, and refuses the whole list, because its filesystem helper also writes and deletes there. The port leaves that entry out and lists the rest: it opens no file, and it reads a language directory wherever the application puts it."
+reason = "PHP throws a SourcePathException for an entry of the language directory that leads out of the project root, and refuses the whole list, because its filesystem helper also writes and deletes there. The port leaves that entry out and lists the rest, and it opens no file. It holds the language directory the adapter finds itself to the application's base path, as PHP holds it: one that leads out of it gives no installed locale. A language directory set in code is read wherever it is."
 tests = [
     "conformance_service_test.go::TestInstalledReadsAnyDirectoryItIsGiven",
+    "conformance_service_test.go::TestAVendorDirectoryOutOfTheBoundaryIsLeftOut",
+    "conformance_service_test.go::TestTheLanguageDirectoryIsHeldToTheProject",
     "laravellocales/laravel_test.go::TestALinkOutOfTheProjectIsLeftOut",
+    "laravellocales/laravel_test.go::TestTheLanguageDirectoryIsHeldToTheApplication",
 ]
 
 [[ability]]

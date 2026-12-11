@@ -47,12 +47,13 @@ func (p Package) Register(app *laravel.Registrar) error {
 		}
 	}
 	base := app.Config().App.BasePath
+	lang := cfg.langPath(base)
 	app.Services(&service{
 		locales: locales.New(locales.Application{
 			Locale:         cfg.Locale,
 			FallbackLocale: cfg.FallbackLocale,
-			LangPath:       cfg.langPath(base),
-			ProjectRoot:    base,
+			LangPath:       lang,
+			ProjectRoot:    cfg.projectRoot(base, lang),
 		}, cfg.Aliases),
 	})
 	return nil

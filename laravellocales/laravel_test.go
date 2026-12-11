@@ -168,6 +168,42 @@ func TestALinkOutOfTheProjectIsLeftOut(t *testing.T) {
 	}
 }
 
+// The language directory the package finds itself is held to the application's base path, as
+// PHP holds it there: one that is a link out of it gives no installed locale, so it can't make
+// a request's locale. A directory set in code is read wherever it is.
+func TestTheLanguageDirectoryIsHeldToTheApplication(t *testing.T) {
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "fr.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, found := range []string{"resources/lang", "lang"} {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, filepath.Dir(found)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, filepath.Join(root, found)); err != nil {
+			t.Skipf("links aren't available: %v", err)
+		}
+		ctx := application(t, root, laravel.Options{}).Context()
+		if got, want := laravellocales.Installed(ctx, false), []string{"en"}; !slices.Equal(got, want) {
+			t.Errorf("%s as a link out of the application: Installed gives %q, want %q", found, got, want)
+		}
+		if _, switched, err := laravellocales.Set(ctx, "fr"); switched || err != nil {
+			t.Errorf("%s as a link out of the application: Set of fr switched %v with %v", found, switched, err)
+		}
+
+		// The same directory, set in code, is read.
+		configured := application(t, root, laravel.Options{
+			Packages: []laravel.Package{laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
+				cfg.LangPath = filepath.Join(root, found)
+			})},
+		}).Context()
+		if got, want := laravellocales.Installed(configured, false), []string{"en", "fr"}; !slices.Equal(got, want) {
+			t.Errorf("%s set in code: Installed gives %q, want %q", found, got, want)
+		}
+	}
+}
+
 // Set changes the locale of the context it is given, the listeners hear of it with the new
 // locale, and the next context starts with APP_LOCALE again.
 func TestSetChangesTheLocaleOfTheContext(t *testing.T) {

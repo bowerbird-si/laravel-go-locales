@@ -1,11 +1,11 @@
 package laravellocales
 
 import (
-	"os"
-	"path/filepath"
-
 	"github.com/bowerbird-si/laravel-go-locales"
 	"go.laravel.com/config"
+	"os"
+	"path/filepath"
+	"strings"
 )
 
 // Config is the package's settings. [New] reads them from the environment; each function given to
@@ -47,6 +47,34 @@ func (c Config) langPath(base string) string {
 		return c.LangPath
 	}
 	return defaultLangPath(base)
+}
+
+// projectRoot is the directory the language directory lang and its entries may lead to. The
+// language directory the package finds itself is held to the application's base path, as PHP
+// holds it there: one that leads out of it, a link included, gives no installed locale. A
+// language directory set in code that leads out of the base path is the root of its own, so that
+// an application can keep its translations anywhere.
+func (c Config) projectRoot(base, lang string) string {
+	if c.LangPath == "" {
+		return base
+	}
+	root, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		if root, err = filepath.Abs(base); err != nil {
+			return ""
+		}
+	}
+	target, err := filepath.EvalSymlinks(lang)
+	if err != nil {
+		if target, err = filepath.Abs(lang); err != nil {
+			return ""
+		}
+	}
+	inside, err := filepath.Rel(root, target)
+	if err != nil || inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+		return ""
+	}
+	return base
 }
 
 // defaultLangPath is PHP's lang_path(): resources/lang when that directory exists, and lang in

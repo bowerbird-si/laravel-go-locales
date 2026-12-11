@@ -16,12 +16,14 @@ type Application struct {
 	// FallbackLocale is the application's fallback locale, empty when PHP's app.fallback_locale
 	// is null. PHP: app.fallback_locale.
 	FallbackLocale string
-	// LangPath is the directory of the application's translations. PHP: lang_path().
+	// LangPath is the directory of the application's translations. PHP: lang_path(). Empty means
+	// that there are none: no directory is read.
 	LangPath string
-	// ProjectRoot is the directory an entry of the language directory may lead to. One that leads
-	// out of it, a link included, is left out: PHP throws a SourcePathException for it. Empty means
-	// the language directory itself, so that an application can keep its translations anywhere.
-	// PHP: base_path().
+	// ProjectRoot is the directory the language directory and its entries may lead to. One that
+	// leads out of it, a link included, is left out, and a language directory that leads out of it
+	// gives no installed locale: PHP throws a SourcePathException for either. Empty means the
+	// language directory itself, so that an application can keep its translations anywhere. PHP:
+	// base_path().
 	ProjectRoot string
 }
 
@@ -77,8 +79,9 @@ func (s *Service) Available(ctx context.Context, aliased bool) []string {
 //
 // An entry directly in the directory counts by its name without its last extension, and a *.json
 // file one level below vendor by its name. A name that is neither a canonical code nor the alias
-// of one is left out, and so is one that starts with a dot. An entry that leads out of the project
-// root, a link included, is left out too: PHP throws a SourcePathException for it.
+// of one is left out, and so is one that starts with a dot. The vendor directory and an entry
+// that lead out of the project root, a link included, are left out too: PHP throws a
+// SourcePathException for either.
 func (s *Service) Installed(ctx context.Context, aliased bool) []string {
 	installed := s.installedList(ctx, aliased)
 	phpcmp.Sort(installed)
