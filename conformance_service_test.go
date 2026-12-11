@@ -614,6 +614,32 @@ func TestSetPutsTheLocaleOnItsContext(t *testing.T) {
 	}
 }
 
+// The locale a context carries belongs to the service that set it: each application has a service
+// of its own, and one reads its configured locale on a context that another's Set returned.
+func TestTheLocaleOfAContextBelongsToItsService(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	lang := filepath.Join(root, "lang")
+	mkdir(t, lang)
+	write(t, filepath.Join(lang, "en.json"), "{}")
+	write(t, filepath.Join(lang, "de.json"), "{}")
+	english := locales.New(locales.Application{Locale: "en", LangPath: lang}, nil)
+	italian := locales.New(locales.Application{Locale: "it", LangPath: lang}, nil)
+	set, change := english.Set(ctx, "de")
+	if change == nil {
+		t.Fatal("Set of de changed nothing")
+	}
+	if got, want := english.Current(set, false), "de"; got != want {
+		t.Errorf("the service that set the locale reads %q, want %q", got, want)
+	}
+	if got, want := italian.Current(set, false), "it"; got != want {
+		t.Errorf("another service reads %q on that context, want its own %q", got, want)
+	}
+	if got, want := english.Current(ctx, false), "en"; got != want {
+		t.Errorf("the service reads %q on the context Set was given, want %q", got, want)
+	}
+}
+
 // A value of another type is no locale: it never panics, and a lookup that can fail says so.
 func TestALocaleOfAnotherTypeIsNoLocale(t *testing.T) {
 	svc := locales.New(locales.Application{Locale: "en", FallbackLocale: "en", LangPath: "/nonexistent"}, nil)

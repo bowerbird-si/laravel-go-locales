@@ -228,7 +228,7 @@ func (s *Service) Set(ctx context.Context, locale Arg) (context.Context, *Locale
 	if !ok || !s.IsInstalled(ctx, locale) {
 		return ctx, nil
 	}
-	return context.WithValue(ctx, localeKey{}, code), &LocaleChange{Locale: code, Previous: s.localeOf(ctx)}
+	return context.WithValue(ctx, localeKey{s}, code), &LocaleChange{Locale: code, Previous: s.localeOf(ctx)}
 }
 
 // FromAlias returns the canonical code of a locale, and false for an empty code. PHP:
@@ -320,13 +320,17 @@ func (d Data) one(ctx context.Context, code string) (LocaleData, error) {
 	return d.service.names.One(d.service.Current(ctx, false), code)
 }
 
-// localeKey is where Set puts a context's locale. The key is private to this package, so nothing
-// else reads or writes it.
-type localeKey struct{}
+// localeKey is where one service puts a context's locale. The key is private to this package
+// and holds the service, so nothing else reads or writes the locale, and a context that one
+// service's Set returned still reads the configured locale on another service: each application
+// has a service of its own.
+type localeKey struct {
+	service *Service
+}
 
 // localeOf is the application's locale for ctx: the one Set put on it, or the configured one.
 func (s *Service) localeOf(ctx context.Context) string {
-	if locale, ok := ctx.Value(localeKey{}).(string); ok {
+	if locale, ok := ctx.Value(localeKey{s}).(string); ok {
 		return locale
 	}
 	return s.app.Locale
