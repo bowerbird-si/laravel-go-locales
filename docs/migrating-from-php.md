@@ -98,12 +98,15 @@ Every difference is listed in the README. The ones that belong to one ability ar
   link included: PHP throws a `SourcePathException` for it, because its filesystem helper also
   writes there, and this package opens no file. It holds the language directory the adapter finds
   itself to the application's base path: one that is a link out of it gives no installed locale. A
-  language directory set in code is read wherever it is.
+  language directory set in code is read wherever it is: inside the base path under the same rule,
+  and outside it as the boundary of its own. A file, or a path that leaves the project through a
+  link or through `..`, gives no installed locale, where PHP throws.
 - **A code written like an integer.** PHP turns the key of an array that is written like an
   integer, `"1"` or `"10"`, into an integer, and an alias configured for such a code then makes
   `fromAlias()`, `installed()`, `isInstalled()`, `info()` and `set()` throw a `TypeError`. The port
-  keeps the code as the string: the alias resolves, and a call that PHP fails answers as for a code
-  the project doesn't publish.
+  stores its keys as strings and keeps the code `"1"`: the alias resolves, and a call that PHP
+  fails answers as for a code the project doesn't publish, unless another alias makes `"1"` the
+  name of a locale. With `"de" => "1"`, `fr.json` is installed as `1` and `Info` gives German.
 - **A missing row is an error.** `LocaleNames::one()` with a locale that has no row makes PHP read
   an undefined array key (a warning, which Laravel turns into an exception). The port returns an
   error that matches `locales.ErrUnknownLocale`.

@@ -147,16 +147,17 @@ One is a check PHP makes for a filesystem that also writes:
   language directory that leads out of the project root, a link included, because PHP's filesystem helper
   also writes there. The port leaves such an entry out and lists the rest, and opens no file. It holds the
   language directory the adapter finds itself to the application's base path, as PHP holds it: one that
-  leads out of it gives no installed locale. A language directory set in code is read wherever it is.
-
-One comes from PHP's arrays:
-
+  leads out of it gives no installed locale. A language directory set in code is read wherever it is:
+  inside the base path under the same rule, and outside it as the boundary of its own. A file, or a path
+  that leaves the project through a link or through `..`, gives no installed locale.
 - **A code written like an integer.** PHP turns the key of an array that is written like an integer, `"1"`
   or `"10"`, into an integer. An alias configured for such a code then makes `fromAlias()`, `installed()`,
-  `isInstalled()`, `info()` and `set()` throw a `TypeError` for any locale whose alias they look up. Go
-  has no integer keys: the port keeps the code as the string `"1"`. The alias resolves, `toAlias("1")`
-  gives the alias as it does in PHP, and a call that PHP fails answers as for a code the project doesn't
-  publish: nothing is installed for it, and `Info` gives an error that matches `locales.ErrUnknownLocale`.
+  `isInstalled()`, `info()` and `set()` throw a `TypeError` for any locale whose alias they look up. The
+  port stores its keys as strings, so it keeps the code `"1"` and answers as for any other code that is
+  no locale: the alias resolves, `toAlias("1")` gives the alias as it does in PHP, and nothing is
+  installed for the code, unless another alias makes it the name of a locale. With `"de" => "1"`
+  besides `"1" => "fr"`, `fr.json` is installed as `1` and `Info` gives German; `Info` of any other
+  such code gives an error that matches `locales.ErrUnknownLocale`.
 
 One is a limit of PHP's own sort:
 
@@ -209,7 +210,7 @@ The `locales` package imports the standard library only; `laravellocales` adds L
 tested on 64-bit platforms and on 32-bit ones (`GOARCH=386`).
 
 <!-- kit:counts -->
-64 tests · 4,147 PHP fixtures (counted by `kit readme`)
+67 tests · 4,147 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

@@ -1016,9 +1016,11 @@ func TestMembershipIsLooseAsPHPDoes(t *testing.T) {
 
 // The port's own answer for a canonical code that is written like an integer, which the README
 // lists as a difference. PHP turns the key "1" into an integer, so an alias configured for it
-// makes fromAlias("fr"), isAvailable("fr") and installed() by alias fail with a TypeError: PHP
-// 8.5.12 answered exactly that when it was run against the packages at their pins. The port
-// keeps the key as the code it is, as it does for any code that isn't one of the 129.
+// makes fromAlias("fr"), isAvailable("fr"), installed(), isInstalled("fr"), info("fr") and
+// set("fr") fail with a TypeError: PHP 8.5.12 answered exactly that when it was run against the
+// packages at their pins. The port stores its keys as strings and keeps the code as it is, as it
+// does for any code that isn't one of the 129. Where another alias makes that code the name of a
+// locale, the port answers for that locale, and PHP fails on the same calls.
 func TestACodeWrittenLikeAnIntegerStaysAString(t *testing.T) {
 	ctx := t.Context()
 	svc := func(entries ...string) *locales.Service {
@@ -1059,6 +1061,32 @@ func TestACodeWrittenLikeAnIntegerStaysAString(t *testing.T) {
 	}
 	if _, change := withFile.Set(ctx, "1"); change != nil {
 		t.Errorf("Set of 1 changed %v", change)
+	}
+
+	// An alias of an alias: 1 names de, so fr.json is installed as 1 and is named as German.
+	root := t.TempDir()
+	write(t, filepath.Join(root, "fr.json"), "{}")
+	chained := locales.New(locales.Application{Locale: "en", FallbackLocale: "en", LangPath: root},
+		locales.Aliases{{Canonical: "1", Alias: "fr"}, {Canonical: "de", Alias: "1"}})
+	for aliased, want := range map[bool][]string{false: {"1", "en"}, true: {"en"}} {
+		if got := chained.Installed(ctx, aliased); !slices.Equal(got, want) {
+			t.Errorf("Installed(%v) gives %q with 1 as the alias of de, want %q", aliased, got, want)
+		}
+	}
+	for code, want := range map[string]bool{"fr": true, "1": false, "de": false} {
+		if got := chained.IsInstalled(ctx, code); got != want {
+			t.Errorf("IsInstalled of %q gives %v with 1 as the alias of de, want %v", code, got, want)
+		}
+	}
+	german := locales.LocaleData{Code: "de", Alias: "1", Native: "Deutsch", Localized: "German"}
+	for _, code := range []string{"fr", "1"} {
+		if got, err := chained.Info(ctx, code); err != nil || got != german {
+			t.Errorf("Info of %q gives %v, %v with 1 as the alias of de; want %v", code, got, err, german)
+		}
+	}
+	next, change := chained.Set(ctx, "fr")
+	if change == nil || change.Locale != "1" || chained.Current(next, false) != "de" {
+		t.Errorf("Set of fr changed %v with 1 as the alias of de, want the locale 1", change)
 	}
 }
 

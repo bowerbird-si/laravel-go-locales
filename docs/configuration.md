@@ -53,8 +53,10 @@ another's alias resolves to that other locale. `Aliases` is a list of pairs in t
 application gives them, as PHP keeps an array.
 
 Don't configure a code that is written like an integer, such as `"1"`: PHP turns such a key into
-an integer and then fails on it, and the port keeps it as a string that is no locale, so nothing is
-installed for it. The README's [Differences from PHP](../README.md#differences-from-php) has both.
+an integer and then fails on every lookup of its alias. The port stores its keys as strings, so
+`"1"` stays a code that is no locale: nothing is installed for it, unless another alias makes
+`"1"` the name of a locale. The README's [Differences from PHP](../README.md#differences-from-php)
+has both answers.
 
 ## The language directory
 
@@ -64,8 +66,18 @@ says otherwise. [Locales and names](locales.md#the-lists-of-the-service) says wh
 
 The package holds the directory it finds itself to the base path, as PHP holds it: an entry that
 leads out of the base path, a link included, is left out, and a language directory that is itself
-a link out of it gives no installed locale. A `LangPath` set in code is read wherever it is, and is
-then the boundary of its own: its entries may lead anywhere inside it and nowhere outside it.
+a link out of it gives no installed locale.
+
+A `LangPath` set in code is read wherever it is, whether it is absolute or relative to the working
+directory. Inside the base path it follows the same rule as the directory the package finds: its
+entries may lead anywhere in the base path, as in PHP. Outside the base path, where PHP refuses
+the whole list, the directory is the boundary of its own: its entries may lead anywhere inside it
+and nowhere outside it.
+
+A path is resolved as PHP's `realpath()` resolves it: `..` counts after the links before it were
+resolved. A missing language directory gives no installed locale in both. A file, or a path that
+leaves the project through a link or through `..`, gives none here, where PHP throws a
+`SourcePathException`.
 
 ## A locale from a request
 

@@ -29,7 +29,11 @@ strings as text. That comparison is no total order: `"2" < "10" < "1a" < "2"`.
   `shadowed`, and the lookups by `LocaleData` (`locales:*:set:data-fr`).
 - An alias whose code isn't one of the 129 is read as PHP reads it. It can shadow a locale there,
   and the port answers the same; `Data` returns an error where PHP then throws.
-- The cost of `Installed` is linear in the entries of the directory and quadratic in at most the
-  locales. `IsInstalled` reads the directory only for a code its list can hold: a canonical code,
-  a code an alias is configured for, the current or the fallback locale, or a numeral where an
-  alias is one. A request that asks for any other string costs no reading.
+- The cost of `Installed` grows with the entries of the directory: `os.ReadDir` reads and sorts
+  them all before a name that can't give a locale is dropped, and such a name isn't resolved. It
+  is quadratic in at most the locales. `IsInstalled` reads the directory only for a code its list
+  can hold: a canonical code, a code an alias is configured for, the current or the fallback
+  locale, or a numeral where an alias is one. A request that asks for any other string costs no
+  reading.
+- A code written like an integer stays the string it is. PHP makes it an integer key and fails on
+  every lookup of its alias; the README lists the difference, with what an alias of an alias does.
