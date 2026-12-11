@@ -169,16 +169,13 @@ func (s *Service) installable(ctx context.Context, code string) bool {
 	return code == current || code == fallback || phpcmp.Numeral(code) && s.index.numerals
 }
 
-// IsProtected says whether the locale is the current one or the fallback one, as PHP's
-// Collection::contains() compares it with them: loosely. PHP: Locales::isProtected($locale).
+// IsProtected says whether the locale is the current one or the fallback one. PHP:
+// Locales::isProtected($locale), whose Collection::contains() compares loosely. By code, the
+// current locale and the fallback locale are canonical codes, which are never numerals, so PHP's
+// loose comparison and this one agree.
 func (s *Service) IsProtected(ctx context.Context, locale Arg) bool {
 	code, ok := s.index.canonical(locale)
-	if !ok {
-		return false
-	}
-	// PHP builds protects(false) once; the current locale is asked for before the fallback one.
-	current := s.Current(ctx, false)
-	return phpcmp.Equal(code, current) || phpcmp.Equal(code, s.Fallback(ctx, false))
+	return ok && (code == s.Current(ctx, false) || code == s.Fallback(ctx, false))
 }
 
 // Info returns the locale with its names, named in the current locale. PHP:
