@@ -13,7 +13,7 @@ It runs on Laravel for Go and on plain Go: the `locales` package holds the data 
 `laravellocales` package installs them in an application. The names are compiled into the binary, and the
 tests compare every list with fixtures that the PHP packages generate.
 
-**Status:** alpha. v0.1.0 is the first release; the API may still change before 1.0.
+**Status:** alpha. The API may still change before 1.0.
 
 ## Quick start
 
@@ -203,7 +203,7 @@ to do with a locale that comes from a request. The guide has the rest:
 <!-- kit:compatibility -->
 | Module | Framework | Lowest supported | Latest tested | Go |
 | --- | --- | --- | --- | --- |
-| `github.com/bowerbird-si/laravel-go-locales` | `go.laravel.com` v0.2.0 | v0.2.0 | v0.2.0 | 1.27 |
+| `github.com/bowerbird-si/laravel-go-locales` | `go.laravel.com` v0.3.0 | v0.3.0 | v0.3.0 | 1.27 |
 <!-- /kit:compatibility -->
 
 The `locales` package imports the standard library only; `laravellocales` adds Laravel for Go. The core is

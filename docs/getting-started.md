@@ -4,14 +4,14 @@ This page shows how to add laravel-go-locales to a project, register it in a Lar
 
 ## Install
 
-The package isn't released yet. Add it from the module path:
+Add the module:
 
 ```sh
 go get github.com/bowerbird-si/laravel-go-locales
 ```
 
-It needs Go 1.27 or later. For the names and the codes without a framework, import the root
-package `locales` alone.
+Use Go 1.27 or later. For names and codes without a framework, import the root
+package `locales` alone. The `laravellocales` adapter requires `go.laravel.com` v0.3.0.
 
 ## Register the package
 

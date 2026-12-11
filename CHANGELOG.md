@@ -6,6 +6,45 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+Requires go.laravel.com v0.3.0 (was v0.2.0).
+
+### Changed
+
+- **Breaking:** requires `go.laravel.com` v0.3.0 (was v0.2.0).
+
+### Migration from 0.1
+
+Update the package and framework requirements together.
+
+Before:
+
+```text
+require (
+    github.com/bowerbird-si/laravel-go-locales v0.1.0
+    go.laravel.com v0.2.0
+)
+```
+
+After:
+
+```text
+require (
+    github.com/bowerbird-si/laravel-go-locales v0.2.0
+    go.laravel.com v0.3.0
+)
+```
+
+To apply the update:
+
+```sh
+go get github.com/bowerbird-si/laravel-go-locales@v0.2.0 go.laravel.com@v0.3.0
+go mod tidy
+```
+
+No changes to this package's API or configuration are needed.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added
