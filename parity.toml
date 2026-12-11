@@ -1,0 +1,294 @@
+# The PHP parity contract for this port. Format: the kit's parity/README.md.
+# Validate with `scripts/kit parity validate`; the README's parity table is generated from it.
+schema = 1
+
+[upstream]
+package = "laravel-lang/locales"
+version = "20.2.0"
+commit = "bb32600286b8a9ee522a0b396f67b86ffd01d6e2"     # the full commit SHA of that release
+license = "MIT"
+url = "https://github.com/Laravel-Lang/locales"
+
+[fixtures]
+# The fixtures come from their owner, another port of the same package. `scripts/kit parity sync`
+# copies them into `path` and copies the owner's count here; the owner's ability ids are shared.
+count = 4147
+source = "github.com/bowerbird-si/laravel-rust-locales@2ed16706776531fa8e22c9ab515940499dd81398:conformance/fixtures"
+path = "testdata/conformance"
+
+[parity]
+level = "partial"
+verified = 2026-12-11
+
+# The ability rows come from the owner: `scripts/kit parity sync` adds them as planned rows. Set each
+# row's status and tests for this port; the ids stay the owner's.
+
+[[ability]]
+id = "native.get"
+upstream = "LocaleNames::get($locale = null, $sortBy = SortBy::None)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "native.get.sort-key"
+upstream = "LocaleNames::get($locale, SortBy::Key): ksort"
+status = "planned"
+core = false
+
+[[ability]]
+id = "native.get.sort-value"
+upstream = "LocaleNames::get($locale, SortBy::Value): asort"
+status = "planned"
+core = false
+
+[[ability]]
+id = "native.sort-by-enum"
+upstream = "NativeLocaleNames\\Enums\\SortBy: None, Key, Value"
+status = "planned"
+core = false
+
+[[ability]]
+id = "native.default"
+upstream = "LocaleNames::$default: the file an empty or unknown locale falls back to"
+status = "planned"
+core = false
+
+[[ability]]
+id = "native.path"
+upstream = "Helpers\\Path::resolve($locale, $real = true), Helpers\\Path::exists($locale)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "native.arr"
+upstream = "Helpers\\Arr::sortBy($array, $sortBy), Arr::sort($array), Arr::ksort($array)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "native.filesystem"
+upstream = "Services\\Filesystem::load($path), Services\\Filesystem::store($path, $content)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "list.locale.enum"
+upstream = "Locale: 129 cases, ->value, Locale::from(), Locale::tryFrom()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "list.locale.values"
+upstream = "Locale::values()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "list.locale.collection"
+upstream = "Locale::collection(bool $values = true)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "list.direction.enum"
+upstream = "Direction: LeftToRight = 'ltr', RightToLeft = 'rtl'"
+status = "planned"
+core = false
+
+[[ability]]
+id = "names.data"
+upstream = "LocaleNames\\LocaleData: code, alias, native, localized"
+status = "planned"
+core = true
+
+[[ability]]
+id = "names.one"
+upstream = "LocaleNames::one($forLocale, $locale)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "names.all"
+upstream = "LocaleNames::all($forLocale, $direction = null)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.service"
+upstream = "Facades\\Locales and Services\\MainService, resolved from the container"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.available"
+upstream = "Locales::available(bool $aliased = true)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.installed"
+upstream = "Locales::installed(bool $aliased = true): lang/* and lang/vendor/*/*.json, and the protected locales"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.uninstalled"
+upstream = "Locales::uninstalled(bool $aliased = true)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.protects"
+upstream = "Locales::protects(bool $aliased = true)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.current"
+upstream = "Locales::current(bool $aliased = true)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.fallback"
+upstream = "Locales::fallback(bool $aliased = true)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.is-available"
+upstream = "Locales::isAvailable(Locale|LocaleData|string|null $locale)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.is-installed"
+upstream = "Locales::isInstalled(Locale|LocaleData|string|null $locale)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.is-protected"
+upstream = "Locales::isProtected(Locale|LocaleData|string|null $locale)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.info"
+upstream = "Locales::info(Locale|LocaleData|string|null $locale = null), UnknownLocaleException"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.set"
+upstream = "Locales::set(Locale|LocaleData|string|null $locale), and the LocaleUpdated event"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.reload"
+upstream = "Locales::reload(): forgets the translator instance"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.from-alias"
+upstream = "Locales::fromAlias(Locale|LocaleData|string|null $locale = null)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.to-alias"
+upstream = "Locales::toAlias(Locale|LocaleData|string|null $locale = null)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.accepts-input"
+upstream = "Locales::acceptsInput(mixed $value)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.normalize"
+upstream = "Locales::normalize(mixed $value): the code of a Locale, a LocaleData or a string, and null for anything else"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.data"
+upstream = "Locales::data(): Services\\DataService"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.data.available"
+upstream = "DataService::available()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.data.current"
+upstream = "DataService::current()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.data.fallback"
+upstream = "DataService::fallback()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.data.installed"
+upstream = "DataService::installed()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.data.protects"
+upstream = "DataService::protects()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.data.uninstalled"
+upstream = "DataService::uninstalled()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.config.aliases"
+upstream = "config('localization_main.aliases'), default [], read by AliasLangConfig::from() and AliasLangConfig::to()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.installed.outside-root"
+upstream = "Locales::installed() throws SourcePathException for an entry of the language directory that leads out of base_path(), a linked directory included"
+status = "planned"
+core = false
+
+[[ability]]
+id = "locales.config.locale"
+upstream = "config('app.locale') and APP_LOCALE, default 'en': what Locales::current() reads"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.config.fallback-locale"
+upstream = "config('app.fallback_locale') and APP_FALLBACK_LOCALE, default 'en': what Locales::fallback() reads"
+status = "planned"
+core = true
+
+[[ability]]
+id = "locales.config.lang-path"
+upstream = "lang_path(): resources/lang when that directory exists, else lang/ in the base path"
+status = "planned"
+core = false
+
+[[ability]]
+id = "names.one.missing-row"
+upstream = "LocaleNames::one($forLocale, $locale) for a locale that has no row: PHP reads an undefined array key, a warning that Laravel turns into an ErrorException"
+status = "planned"
+core = false
