@@ -1098,7 +1098,8 @@ func TestWhatTheLanguageDirectoryCounts(t *testing.T) {
 	root := t.TempDir()
 	lang := filepath.Join(root, "lang")
 	// The name without its last extension must be the locale, and only *.json counts below vendor.
-	for _, entry := range []string{"sv.json.bak", "vendor/acme/sv.php", "vendor/acme/de.json.bak", ".de.json", "fr.json.bak", "en"} {
+	// An entry whose name starts with a dot counts nowhere, even where an alias is such a name.
+	for _, entry := range []string{"sv.json.bak", "vendor/acme/sv.php", "vendor/acme/de.json.bak", ".de.json", ".fr.json", "fr.json.bak", "en"} {
 		if entry == "en" {
 			mkdir(t, filepath.Join(lang, entry))
 			continue
@@ -1106,14 +1107,14 @@ func TestWhatTheLanguageDirectoryCounts(t *testing.T) {
 		mkdir(t, filepath.Join(lang, filepath.Dir(filepath.FromSlash(entry))))
 		write(t, filepath.Join(lang, filepath.FromSlash(entry)), "{}")
 	}
-	aliases := locales.Aliases{{Canonical: "en", Alias: "en-US"}, {Canonical: "de", Alias: "de-CH"}}
+	aliases := locales.Aliases{{Canonical: "en", Alias: "en-US"}, {Canonical: "de", Alias: "de-CH"}, {Canonical: "fr", Alias: ".fr"}}
 	svc := locales.New(locales.Application{Locale: "zz", FallbackLocale: "xx", LangPath: lang}, aliases)
 	for aliased, want := range map[bool][]string{false: {"en"}, true: {"en-US"}} {
 		if got := svc.Installed(ctx, aliased); !slices.Equal(got, want) {
 			t.Errorf("Installed(%v) gives %q, want %q", aliased, got, want)
 		}
 	}
-	for code, want := range map[string]bool{"sv": false, "de": false, "en-US": true} {
+	for code, want := range map[string]bool{"sv": false, "de": false, "en-US": true, "fr": false, ".fr": false} {
 		if got := svc.IsInstalled(ctx, code); got != want {
 			t.Errorf("IsInstalled of %s gives %v, want %v", code, got, want)
 		}
