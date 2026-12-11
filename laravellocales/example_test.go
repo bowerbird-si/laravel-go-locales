@@ -73,3 +73,35 @@ func Example_languagePicker() {
 	// fr-FR Français
 	// en English
 }
+
+// PHP: 'aliases' => ['de' => 'de-DE']
+func Example_aliases() {
+	app, err := laravel.New(laravel.Options{
+		Config: laraveltest.Config(),
+		Env:    config.NewEnv(map[string]string{"APP_LOCALE": "fr", "APP_FALLBACK_LOCALE": "de"}),
+		Packages: []laravel.Package{
+			laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
+				cfg.LangPath = "../testdata/lang"
+				cfg.Aliases = locales.Aliases{{Canonical: "de", Alias: "de-DE"}}
+			}),
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer app.Close()
+	ctx := app.Context(context.Background())
+
+	// PHP: Locales::toAlias('de'), Locales::fromAlias('de-DE'), Locales::fallback()
+	alias, _ := laravellocales.ToAlias(ctx, "de")
+	code, _ := laravellocales.FromAlias(ctx, "de-DE")
+	fmt.Println(alias, code, laravellocales.Fallback(ctx, true))
+	fmt.Println(laravellocales.Installed(ctx, true))
+
+	// An alias is accepted wherever a locale is.
+	fmt.Println(laravellocales.IsAvailable(ctx, "de-DE"), laravellocales.IsInstalled(ctx, "de-DE"))
+	// Output:
+	// de-DE de de-DE
+	// [de-DE en fr]
+	// true true
+}

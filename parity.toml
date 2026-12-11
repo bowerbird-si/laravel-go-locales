@@ -9,286 +9,525 @@ commit = "bb32600286b8a9ee522a0b396f67b86ffd01d6e2"     # the full commit SHA of
 license = "MIT"
 url = "https://github.com/Laravel-Lang/locales"
 
+# The port also follows three more packages of the same project, all MIT, as the Rust port does:
+#
+#   laravel-lang/locale-list           20.2.0  a8c832b7f5c0eadc649c075c25f84be811348a6a
+#   laravel-lang/native-locale-names    2.10.0  29d247897855a7bff9910090c94a262e7933d86d
+#   laravel-lang/locale-names           20.2.0  b8521fc08533b6f106d31513517327d9f54a4ced
+#
+# The fixtures repeat the four commits in their manifest.json.
+
 [fixtures]
-# The fixtures come from their owner, another port of the same package. `scripts/kit parity sync`
-# copies them into `path` and copies the owner's count here; the owner's ability ids are shared.
+# The fixtures come from their owner, the Rust port of the same packages, at its release v0.1.0.
+# `scripts/kit parity sync` copies them into `path` and copies the owner's count here; the owner's
+# ability ids are shared.
 count = 4147
 source = "github.com/bowerbird-si/laravel-rust-locales@2ed16706776531fa8e22c9ab515940499dd81398:conformance/fixtures"
 path = "testdata/conformance"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-11
 
-# The ability rows come from the owner: `scripts/kit parity sync` adds them as planned rows. Set each
-# row's status and tests for this port; the ids stay the owner's.
+# Test paths, in full:
+#   conformance_test.go           = the root package's cases of the three data packages
+#   conformance_service_test.go   = the root package's cases of the locale service, and its own contract
+#   internal/phpcmp               = PHP's comparison of two strings, on the answers PHP gave
+#   laravellocales/               = the same fixtures through the provider, the helpers and the event
+# A sweep case is `<group>:<subject>:<detail>`: every display locale (`native:fr:key`), every
+# enum case (`locales:plain:set:enum:fr`) or every scenario (`locales:aliases:installed:aliased`).
+
+# --- native-locale-names 2.10.0 ---
 
 [[ability]]
 id = "native.get"
 upstream = "LocaleNames::get($locale = null, $sortBy = SortBy::None)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceNativeNames",
+    "conformance_test.go::TestConformanceNativeEdges",
+    "testdata/conformance/native.jsonl#native:fr:none",
+    "testdata/conformance/native.json#native:get:null:none",
+    "testdata/conformance/native.json#native:get:unknown:none",
+]
 core = true
 
 [[ability]]
 id = "native.get.sort-key"
 upstream = "LocaleNames::get($locale, SortBy::Key): ksort"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceNativeNames",
+    "conformance_test.go::TestConformanceNativeEdges",
+    "testdata/conformance/native.jsonl#native:fr:key",
+    "testdata/conformance/native.json#native:get:enum:key",
+]
 
 [[ability]]
 id = "native.get.sort-value"
 upstream = "LocaleNames::get($locale, SortBy::Value): asort"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceNativeNames",
+    "conformance_test.go::TestConformanceNativeEdges",
+    "testdata/conformance/native.jsonl#native:en:value",
+    "testdata/conformance/native.jsonl#native:_native:value",
+]
 
 [[ability]]
 id = "native.sort-by-enum"
 upstream = "NativeLocaleNames\\Enums\\SortBy: None, Key, Value"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceLocaleEnum",
+    "testdata/conformance/list.json#list:sort-by-cases",
+]
 
 [[ability]]
 id = "native.default"
 upstream = "LocaleNames::$default: the file an empty or unknown locale falls back to"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceNativeEdges",
+    "testdata/conformance/native.json#native:default-changed:null",
+    "testdata/conformance/native.json#native:default-changed:unknown-is-french",
+    "testdata/conformance/native.json#native:default-changed:null-key",
+]
 
 [[ability]]
 id = "native.path"
 upstream = "Helpers\\Path::resolve($locale, $real = true), Helpers\\Path::exists($locale)"
-status = "planned"
-core = false
+status = "diverged"
+reason = "The names are compiled into the binary, so there is no file to resolve or look for. An empty or unknown locale gives the native names, as PHP's fallback to its default file does. A path in the locale, such as `LocaleNames::get('../data/en')`, reaches another file in PHP and gives the native names here."
+tests = [
+    "conformance_test.go::TestFileHelpersDifferFromPHP",
+    "testdata/conformance/native.json#native:path-exists:en",
+    "testdata/conformance/native.json#native:get:path",
+]
 
 [[ability]]
 id = "native.arr"
 upstream = "Helpers\\Arr::sortBy($array, $sortBy), Arr::sort($array), Arr::ksort($array)"
-status = "planned"
-core = false
+status = "diverged"
+reason = "The helpers wrap PHP's asort and ksort for any array. Go slices sort themselves with slices.SortStableFunc, so the port has no wrapper; SortBy gives the same three orders to the names, and the port's own lists are ordered as PHP orders them."
+tests = [
+    "conformance_test.go::TestFileHelpersDifferFromPHP",
+    "testdata/conformance/native.json#native:arr-sort-by-value",
+]
 
 [[ability]]
 id = "native.filesystem"
 upstream = "Services\\Filesystem::load($path), Services\\Filesystem::store($path, $content)"
-status = "planned"
-core = false
+status = "diverged"
+reason = "They read and write the upstream's JSON files, which its CLDR collector produces. The port embeds the same data, built by internal/gen from the package's files at their pinned commit, and reads no file at runtime."
+tests = [
+    "conformance_test.go::TestFileHelpersDifferFromPHP",
+    "testdata/conformance/native.json#native:filesystem-load-missing",
+]
+
+# --- locale-list 20.2.0 ---
 
 [[ability]]
 id = "list.locale.enum"
 upstream = "Locale: 129 cases, ->value, Locale::from(), Locale::tryFrom()"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceLocaleEnum",
+    "testdata/conformance/list.json#list:locale-cases",
+    "testdata/conformance/list.json#list:try-from:qwerty",
+    "testdata/conformance/list.json#list:from:fr",
+    "testdata/conformance/list.json#list:from:unknown",
+]
 core = true
 
 [[ability]]
 id = "list.locale.values"
 upstream = "Locale::values()"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceLocaleEnum",
+    "testdata/conformance/list.json#list:locale-values",
+]
 
 [[ability]]
 id = "list.locale.collection"
 upstream = "Locale::collection(bool $values = true)"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceLocaleEnum",
+    "testdata/conformance/list.json#list:locale-collection-values",
+    "testdata/conformance/list.json#list:locale-collection-cases",
+    "testdata/conformance/list.json#list:locale-collection-default",
+]
 
 [[ability]]
 id = "list.direction.enum"
 upstream = "Direction: LeftToRight = 'ltr', RightToLeft = 'rtl'"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceLocaleEnum",
+    "testdata/conformance/list.json#list:direction-cases",
+]
+
+# --- locale-names 20.2.0 ---
 
 [[ability]]
 id = "names.data"
 upstream = "LocaleNames\\LocaleData: code, alias, native, localized"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceNamesOne",
+    "testdata/conformance/names.json#names:one:de:fr",
+    "testdata/conformance/names_aliases.json#names:one-aliases:de:fr",
+]
 core = true
 
 [[ability]]
 id = "names.one"
 upstream = "LocaleNames::one($forLocale, $locale)"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceNamesOne",
+    "testdata/conformance/names.json#names:one:de:_native",
+    "testdata/conformance/names.json#names:one:enum:enum",
+    "testdata/conformance/names_aliases.json#names:one-aliases:de_DE:fr_FR",
+]
 
 [[ability]]
 id = "names.all"
 upstream = "LocaleNames::all($forLocale, $direction = null)"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceNamesAll",
+    "conformance_test.go::TestConformanceNamesOne",
+    "testdata/conformance/names.jsonl#names:all:fr",
+    "testdata/conformance/names.jsonl#names:sorted:fr:descending",
+    "testdata/conformance/names.json#names:all-unknown:qwerty",
+    "testdata/conformance/names_aliases.json#names:all-aliases:de_DE:fr",
+]
+core = true
+
+# --- locales 20.2.0 ---
 
 [[ability]]
 id = "locales.service"
 upstream = "Facades\\Locales and Services\\MainService, resolved from the container"
-status = "planned"
+status = "covered"
+tests = [
+    "laravellocales/conformance_test.go::TestConformanceHelpers",
+    "laravellocales/laravel_test.go::TestProviderRegistersTheService",
+]
 core = true
 
 [[ability]]
 id = "locales.available"
 upstream = "Locales::available(bool $aliased = true)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:plain:available:aliased",
+    "testdata/conformance/locales.jsonl#locales:aliases:available:canonical",
+]
 core = true
 
 [[ability]]
 id = "locales.installed"
 upstream = "Locales::installed(bool $aliased = true): lang/* and lang/vendor/*/*.json, and the protected locales"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "laravellocales/laravel_test.go::TestALinkOutOfTheProjectIsLeftOut",
+    "testdata/conformance/locales.jsonl#locales:installed:installed:aliased",
+    "testdata/conformance/locales.jsonl#locales:aliases:installed:canonical",
+]
 core = true
 
 [[ability]]
 id = "locales.uninstalled"
 upstream = "Locales::uninstalled(bool $aliased = true)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:installed:uninstalled:aliased",
+]
 core = true
 
 [[ability]]
 id = "locales.protects"
 upstream = "Locales::protects(bool $aliased = true)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:null-fallback:protects:canonical",
+    "testdata/conformance/locales.jsonl#locales:aliases:protects:aliased",
+]
 core = true
 
 [[ability]]
 id = "locales.current"
 upstream = "Locales::current(bool $aliased = true)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "laravellocales/laravel_test.go::TestAMiddlewareSetsTheLocaleOfItsRequest",
+    "testdata/conformance/locales.jsonl#locales:unknown:current:aliased",
+    "testdata/conformance/locales.jsonl#locales:aliases:current:canonical",
+]
 core = true
 
 [[ability]]
 id = "locales.fallback"
 upstream = "Locales::fallback(bool $aliased = true)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:unknown:fallback:canonical",
+    "testdata/conformance/locales.jsonl#locales:null-fallback:fallback:aliased",
+]
 core = true
 
 [[ability]]
 id = "locales.is-available"
 upstream = "Locales::isAvailable(Locale|LocaleData|string|null $locale)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "conformance_service_test.go::TestConformanceLocalesSweeps",
+    "testdata/conformance/locales.jsonl#locales:aliases:isAvailable:fr_FR",
+    "testdata/conformance/locales.jsonl#locales:installed:isAvailable:data-fr",
+    "testdata/conformance/locales.jsonl#locales:plain:is-available:enum:fr",
+]
 core = true
 
 [[ability]]
 id = "locales.is-installed"
 upstream = "Locales::isInstalled(Locale|LocaleData|string|null $locale)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "conformance_service_test.go::TestConformanceLocalesSweeps",
+    "testdata/conformance/locales.jsonl#locales:all-installed:is-installed:enum:sv",
+    "testdata/conformance/locales.jsonl#locales:aliases:isInstalled:de-CH",
+]
 core = true
 
 [[ability]]
 id = "locales.is-protected"
 upstream = "Locales::isProtected(Locale|LocaleData|string|null $locale)"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "conformance_service_test.go::TestConformanceLocalesSweeps",
+    "testdata/conformance/locales.jsonl#locales:all-installed:is-protected:enum:zu",
+    "testdata/conformance/locales.jsonl#locales:aliases:isProtected:de-CH",
+]
 
 [[ability]]
 id = "locales.info"
 upstream = "Locales::info(Locale|LocaleData|string|null $locale = null), UnknownLocaleException"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "laravellocales/conformance_test.go::TestConformanceHelpers",
+    "testdata/conformance/locales.jsonl#locales:info-display:info:fr",
+    "testdata/conformance/locales.jsonl#locales:info-display:info:default",
+    "testdata/conformance/locales.jsonl#locales:aliases:info:de-CH",
+    "testdata/conformance/locales.jsonl#locales:plain:info:unknown",
+]
 core = true
 
 [[ability]]
 id = "locales.set"
 upstream = "Locales::set(Locale|LocaleData|string|null $locale), and the LocaleUpdated event"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "conformance_service_test.go::TestConformanceLocalesSweeps",
+    "conformance_service_test.go::TestSetPutsTheLocaleOnItsContext",
+    "laravellocales/laravel_test.go::TestSetChangesTheLocaleOfTheContext",
+    "testdata/conformance/locales.jsonl#locales:installed:set:en",
+    "testdata/conformance/locales.jsonl#locales:aliases:set:de-CH",
+    "testdata/conformance/locales.jsonl#locales:installed:set:unknown",
+    "testdata/conformance/locales.jsonl#locales:all-installed:set:enum:sv",
+]
 core = true
 
 [[ability]]
 id = "locales.reload"
 upstream = "Locales::reload(): forgets the translator instance"
-status = "planned"
-core = false
+status = "diverged"
+reason = "PHP forgets the application's translator, so the next translation reads the files again. The names are compiled into the binary and Laravel for Go has no translator, so there is nothing to reload and the port has no Reload."
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:plain:reload",
+]
 
 [[ability]]
 id = "locales.from-alias"
 upstream = "Locales::fromAlias(Locale|LocaleData|string|null $locale = null)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:aliases:fromAlias:de-CH",
+    "testdata/conformance/locales.jsonl#locales:aliases:fromAlias:data-fr",
+    "testdata/conformance/locales.jsonl#locales:installed:fromAlias:null",
+]
 core = true
 
 [[ability]]
 id = "locales.to-alias"
 upstream = "Locales::toAlias(Locale|LocaleData|string|null $locale = null)"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:aliases:toAlias:de-CH",
+    "testdata/conformance/locales.jsonl#locales:aliases:toAlias:data-fr",
+    "testdata/conformance/locales.jsonl#locales:installed:toAlias:empty",
+]
 core = true
 
 [[ability]]
 id = "locales.accepts-input"
 upstream = "Locales::acceptsInput(mixed $value)"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceNormalize",
+    "conformance_service_test.go::TestALocaleOfAnotherTypeIsNoLocale",
+    "testdata/conformance/normalize.json#normalize:array:6",
+]
 
 [[ability]]
 id = "locales.normalize"
 upstream = "Locales::normalize(mixed $value): the code of a Locale, a LocaleData or a string, and null for anything else"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_test.go::TestConformanceNormalize",
+    'testdata/conformance/normalize.json#normalize:LaravelLang\LocaleList\Locale:1',
+    "testdata/conformance/normalize.json#normalize:string:4",
+]
 
 [[ability]]
 id = "locales.data"
 upstream = "Locales::data(): Services\\DataService"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "laravellocales/conformance_test.go::TestConformanceHelpers",
+    "testdata/conformance/locales.jsonl#locales:info-display:data:installed",
+]
 core = true
 
 [[ability]]
 id = "locales.data.available"
 upstream = "DataService::available()"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:info-display:data:available",
+]
 
 [[ability]]
 id = "locales.data.current"
 upstream = "DataService::current()"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:aliases:data:current",
+]
 
 [[ability]]
 id = "locales.data.fallback"
 upstream = "DataService::fallback()"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:unknown:data:fallback",
+]
 
 [[ability]]
 id = "locales.data.installed"
 upstream = "DataService::installed()"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:aliases:data:installed",
+]
 
 [[ability]]
 id = "locales.data.protects"
 upstream = "DataService::protects()"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:installed:data:protects",
+]
 
 [[ability]]
 id = "locales.data.uninstalled"
 upstream = "DataService::uninstalled()"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "testdata/conformance/locales.jsonl#locales:plain:data:uninstalled",
+]
 
 [[ability]]
 id = "locales.config.aliases"
 upstream = "config('localization_main.aliases'), default [], read by AliasLangConfig::from() and AliasLangConfig::to()"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "conformance_service_test.go::TestConformanceLocales",
+    "conformance_service_test.go::TestAliasesAreReadInTheirOrder",
+    "laravellocales/laravel_test.go::TestAliasesComeFromTheConfiguration",
+    "testdata/conformance/locales.jsonl#locales:aliases:toAlias:fr",
+    "testdata/conformance/locales.jsonl#locales:installed:toAlias:fr",
+]
 
 [[ability]]
 id = "locales.installed.outside-root"
 upstream = "Locales::installed() throws SourcePathException for an entry of the language directory that leads out of base_path(), a linked directory included"
-status = "planned"
-core = false
+status = "diverged"
+reason = "PHP throws a SourcePathException for an entry of the language directory that leads out of the project root, and refuses the whole list, because its filesystem helper also writes and deletes there. The port leaves that entry out and lists the rest: it opens no file, and it reads a language directory wherever the application puts it."
+tests = [
+    "conformance_service_test.go::TestInstalledReadsAnyDirectoryItIsGiven",
+    "laravellocales/laravel_test.go::TestALinkOutOfTheProjectIsLeftOut",
+]
 
 [[ability]]
 id = "locales.config.locale"
 upstream = "config('app.locale') and APP_LOCALE, default 'en': what Locales::current() reads"
-status = "planned"
+status = "covered"
+tests = [
+    "laravellocales/laravel_test.go::TestProviderRegistersTheService",
+    "testdata/conformance/locales.jsonl#locales:installed:current:canonical",
+    "testdata/conformance/locales.jsonl#locales:unknown:current:aliased",
+]
 core = true
 
 [[ability]]
 id = "locales.config.fallback-locale"
 upstream = "config('app.fallback_locale') and APP_FALLBACK_LOCALE, default 'en': what Locales::fallback() reads"
-status = "planned"
+status = "covered"
+tests = [
+    "laravellocales/laravel_test.go::TestProviderRegistersTheService",
+    "testdata/conformance/locales.jsonl#locales:null-fallback:fallback:canonical",
+]
 core = true
 
 [[ability]]
 id = "locales.config.lang-path"
 upstream = "lang_path(): resources/lang when that directory exists, else lang/ in the base path"
-status = "planned"
-core = false
+status = "covered"
+tests = [
+    "laravellocales/laravel_test.go::TestTheLanguageDirectoryDefaultsLikePHP",
+]
 
 [[ability]]
 id = "names.one.missing-row"
 upstream = "LocaleNames::one($forLocale, $locale) for a locale that has no row: PHP reads an undefined array key, a warning that Laravel turns into an ErrorException"
-status = "planned"
-core = false
+status = "diverged"
+reason = "PHP reads an undefined array key, a warning that Laravel turns into an ErrorException. The port returns an error that matches ErrUnknownLocale: nothing can be undefined in data compiled into the binary."
+tests = [
+    "conformance_test.go::TestConformanceNamesOne",
+    "testdata/conformance/names.json#names:one:de:qwerty",
+]

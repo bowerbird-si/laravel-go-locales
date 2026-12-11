@@ -159,6 +159,16 @@ func Equal(t testing.TB, got, php any, id string) {
 	}
 }
 
+// Read returns a fixture file of dir.
+func Read(t testing.TB, dir, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatalf("fixture %s: %v", name, err)
+	}
+	return data
+}
+
 // UnknownLocale is PHP's exception class in a failed outcome.
 const UnknownLocale = `LaravelLang\Exceptions\UnknownLocaleException`
 

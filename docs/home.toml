@@ -1,0 +1,31 @@
+tagline = "Go port of laravel-lang/locales: locale codes, names in every language, installed locales and aliases"
+lead = "The three locale packages of Laravel-Lang in one module for Laravel for Go: the canonical code of each of the 129 locales, the name of every locale as every locale writes it, and a service that tells which locales are installed and protected, resolves aliases and sets the locale of a request. The data is compiled into the binary and tested against fixtures that the PHP packages generate."
+install = "go get github.com/bowerbird-si/laravel-go-locales"
+
+[[feature]]
+title = "Every locale, by code"
+text = "One constant per canonical locale of Laravel-Lang, from af to zu, with the code of each and a lookup that is as strict as PHP's."
+
+[[feature]]
+title = "Names in every language"
+text = "Each locale named in every other locale, plus the native names. Data in the binary, in three sort orders."
+
+[[feature]]
+title = "Installed and protected locales"
+text = "The locales whose translations are in the language directory, the current and the fallback one, and the aliases the application configured."
+
+[[feature]]
+title = "A locale per request"
+text = "Set the locale on the context of the current request, job or command, and listen for the LocaleUpdated event, as in Laravel."
+
+[[example]]
+title = "Ask for a locale"
+code = "french, _ := laravellocales.Info(ctx, \"fr\")\nfmt.Println(french.Native, french.Localized)"
+
+[[example]]
+title = "The names, without an application"
+code = "french := locales.NativeNames(\"fr\", locales.SortByKey)\n// The name of de is Allemand, as the French write it."
+
+[[example]]
+title = "Switch the language of a request"
+code = "ctx, switched, err := laravellocales.Set(r, \"de-CH\")\nif err != nil {\n\treturn web.Fail(err)\n}\nreturn next(r.WithContext(ctx))"

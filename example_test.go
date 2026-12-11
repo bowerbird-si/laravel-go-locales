@@ -152,3 +152,23 @@ func ExampleService_Data() {
 	// fr fr Français
 	// en en English
 }
+
+// Every installed locale, named in the current locale, from A to Z.
+func ExampleService_namesInTheVisitorsLanguage() {
+	// The translations of this application: lang/de.json, lang/en.json and lang/fr.json exist.
+	service := locales.New(locales.Application{Locale: "fr", FallbackLocale: "en", LangPath: "testdata/picker"}, nil)
+	ctx := context.Background()
+
+	// PHP: app(LocaleNames::class)->all($locale, SortDirection::Ascending)
+	all, _ := service.Names().All(service.Current(ctx, false), locales.Ascending)
+	installed := service.Installed(ctx, false)
+	var names []string
+	for _, locale := range all {
+		if slices.Contains(installed, locale.Code) {
+			names = append(names, locale.Localized)
+		}
+	}
+	fmt.Println(names)
+	// Output:
+	// [Allemand Anglais Français]
+}

@@ -42,11 +42,6 @@ func ParseLocale(code string) (Locale, error) {
 	return "", &UnknownLocaleError{Locale: code}
 }
 
-// localeArg is the argument of a lookup: a code that is its own alias.
-func (l Locale) localeArg() (code, alias string, data bool) {
-	return string(l), string(l), false
-}
-
 // Direction is the writing direction of a locale. PHP: LaravelLang\LocaleList\Direction.
 type Direction string
 

@@ -8,4 +8,16 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ### Added
 
-- The package scaffold.
+- `Locale`: the enum of every locale of the Laravel-Lang project, with its code, its name and a
+  lookup by code. A port of `laravel-lang/locale-list` 20.2.0.
+- `NativeNames`: the name of every locale as every locale writes it, in three sort orders. A port
+  of `laravel-lang/native-locale-names` 2.10.0.
+- `LocaleNames.One` and `LocaleNames.All`: a locale with its code, alias, native name and
+  localized name. The objects of `laravel-lang/locale-names` 20.2.0.
+- `Service`: the service of `laravel-lang/locales` 20.2.0, with and without Laravel for Go. It
+  lists the available, installed, uninstalled and protected locales, resolves aliases, names the
+  current locale and sets it on the context of a request, job or command.
+- `AcceptsInput` and `Normalize`: the two calls of `Locales` that PHP needs for a value it didn't
+  type.
+- The `laravellocales` package for Laravel for Go: `New` and `Register` (PHP's service provider),
+  `Config`, `From`, a helper for each call of the `Locales` facade, and the `LocaleUpdated` event.

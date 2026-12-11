@@ -523,8 +523,11 @@ func TestSetPutsTheLocaleOnItsContext(t *testing.T) {
 func TestALocaleOfAnotherTypeIsNoLocale(t *testing.T) {
 	svc := locales.New(locales.Application{Locale: "en", FallbackLocale: "en", LangPath: "/nonexistent"}, nil)
 	names := locales.NewLocaleNames(nil)
+	type named string
 	ctx := t.Context()
-	for _, value := range []any{123, true, 1.5, []string{"fr"}, struct{}{}, make(chan int)} {
+	// Only a string, a Locale, a LocaleData and a pointer to one are locales: a string of another
+	// named type is not, as PHP refuses every type but its four.
+	for _, value := range []any{123, true, 1.5, []string{"fr"}, struct{}{}, make(chan int), named("fr"), new(locales.Locale)} {
 		if locales.AcceptsInput(value) {
 			t.Errorf("AcceptsInput accepts %T", value)
 		}
