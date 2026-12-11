@@ -2,10 +2,12 @@ package locales_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/bowerbird-si/laravel-go-locales"
@@ -18,7 +20,8 @@ import (
 const fixturesDir = "testdata/conformance"
 
 // compare is one test's record of the fixture cases it has compared, so that each test can say
-// it compared a whole group and none is left out.
+// it compared a whole group and none is left out. Every case it compares is claimed once for
+// the whole package: TestMain fails the run when a case was compared twice or not at all.
 type compare struct {
 	t     *testing.T
 	cases fixtures.Set
@@ -30,10 +33,22 @@ func newCompare(t *testing.T) *compare {
 	return &compare{t: t, cases: fixtures.Load(t, fixturesDir), ids: map[string]bool{}}
 }
 
+// claim records that this test compared a case.
+func (c *compare) claim(id string) {
+	c.t.Helper()
+	c.ids[id] = true
+	claims.Lock()
+	defer claims.Unlock()
+	if test, ok := claims.byCase[id]; ok && test != c.t.Name() {
+		c.t.Errorf("case %s is compared by %s and by %s", id, test, c.t.Name())
+	}
+	claims.byCase[id] = c.t.Name()
+}
+
 // get is the value of a case.
 func (c *compare) get(id string) any {
 	c.t.Helper()
-	c.ids[id] = true
+	c.claim(id)
 	return c.cases.Get(c.t, id)
 }
 
@@ -56,6 +71,54 @@ func (c *compare) want(n int) {
 	if len(c.ids) != n {
 		c.t.Errorf("compared %d fixture cases, want %d", len(c.ids), n)
 	}
+}
+
+// claims is every fixture case a test of this package has compared, with the test that did.
+var claims = struct {
+	sync.Mutex
+	byCase map[string]string
+}{byCase: map[string]string{}}
+
+// TestMain runs the tests, then holds the package to its word: the tests compare every fixture
+// case, and each exactly once.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	set, err := fixtures.All(fixturesDir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "the fixtures:", err)
+		os.Exit(1)
+	}
+	claims.Lock()
+	defer claims.Unlock()
+	missing, extra := 0, 0
+	for id := range set {
+		if _, ok := claims.byCase[id]; !ok {
+			missing++
+			if missing <= 5 {
+				fmt.Fprintf(os.Stderr, "no test compares the case %s\n", id)
+			}
+		}
+	}
+	for id := range claims.byCase {
+		if _, ok := set[id]; !ok {
+			extra++
+			if extra <= 5 {
+				fmt.Fprintf(os.Stderr, "a test compares %s, which isn't a case of the fixtures\n", id)
+			}
+		}
+	}
+	switch {
+	case missing > 0:
+		fmt.Fprintf(os.Stderr, "%d of %d fixture cases are compared by no test\n", missing, len(set))
+		code = 1
+	case extra > 0:
+		fmt.Fprintf(os.Stderr, "%d compared cases aren't in the fixtures\n", extra)
+		code = 1
+	case len(set) != 4147:
+		fmt.Fprintf(os.Stderr, "the fixtures hold %d cases, want 4,147\n", len(set))
+		code = 1
+	}
+	os.Exit(code)
 }
 
 // The fixtures are the format this runner reads, and there are as many as the owner counts.
@@ -109,7 +172,7 @@ func TestConformanceNativeNames(t *testing.T) {
 			return
 		}
 		fixtures.Equal(t, pairs(locales.NativeNames(strings.SplitN(rest, ":", 2)[0], by)), value, id)
-		c.ids[id] = true
+		c.claim(id)
 		checked++
 	})
 	if checked != 130*3 {
@@ -144,7 +207,7 @@ func TestConformanceNativeEdges(t *testing.T) {
 	}
 	path := locales.NativeNames("../data/en", locales.SortByNone)
 	fixtures.Equal(t, pairs(path), c.get("native:get:null:none"), "native:get:path: a path-like locale gives the native names")
-	c.ids["native:get:path"] = true
+	c.claim("native:get:path")
 	if slices.Equal(path, locales.NativeNames("en", locales.SortByNone)) {
 		t.Error("a path-like locale gives the English names, as it does in PHP and must not here")
 	}
@@ -168,7 +231,7 @@ func TestConformanceNativeEdges(t *testing.T) {
 	if got := len(locales.NativeNames("", locales.SortByNone)); got != 129 {
 		t.Errorf("the native names list %d locales, want 129", got)
 	}
-	c.ids["native:get:count"] = true
+	c.claim("native:get:count")
 	if !fixtures.Bool(c.get("native:get:default-is-not-english")) {
 		t.Error("PHP's default list is not the English one")
 	}
@@ -204,11 +267,17 @@ func TestFileHelpersDifferFromPHP(t *testing.T) {
 	c.equal("native:filesystem-load-directory", []any{})
 	c.equal("native:filesystem-load-native", 129)
 
-	// The port has the same names without a file: en has names; unknown and ../data/en have none
-	// and give the native names, which the sweep of native.jsonl holds for _native.
-	fixtures.Equal(t, pairs(locales.NativeNames("en", locales.SortByNone)), c.cases.Get(t, "native:en:none"), "native:en:none")
-	fixtures.Equal(t, pairs(locales.NativeNames("unknown", locales.SortByNone)), c.cases.Get(t, "native:_native:none"), "native:unknown:none")
-	fixtures.Equal(t, pairs(locales.NativeNames("../data/en", locales.SortByNone)), c.cases.Get(t, "native:_native:none"), "native:../data/en")
+	// The port has the same names without a file: a display locale that is no file of PHP's, as
+	// unknown and ../data/en are, gives the native names, and a known one gives its own.
+	native := locales.NativeNames("", locales.SortByNone)
+	for _, display := range []string{"unknown", "../data/en"} {
+		if got := locales.NativeNames(display, locales.SortByNone); !slices.Equal(got, native) {
+			t.Errorf("%s gives its own names, want the native names", display)
+		}
+	}
+	if got := locales.NativeNames("en", locales.SortByNone); slices.Equal(got, native) {
+		t.Error("en gives the native names")
+	}
 
 	// PHP's Arr sorts any array with SORT_REGULAR: "2" and "10" compare as numbers, and "x" as a
 	// string. The port sorts its lists with the same comparison.
@@ -264,7 +333,9 @@ func TestConformanceLocaleEnum(t *testing.T) {
 	if _, ok := locales.DirectionOf("LTR"); ok {
 		t.Error(`DirectionOf("LTR") finds a direction`)
 	}
-	c.equal("list:sort-by-cases", []any{[]any{"None", 0}, []any{"Key", 1}, []any{"Value", 2}})
+	// The cases of SortBy by their value, which come from the port's constants.
+	sortBy := []any{[]any{"None", int(locales.SortByNone)}, []any{"Key", int(locales.SortByKey)}, []any{"Value", int(locales.SortByValue)}}
+	c.equal("list:sort-by-cases", sortBy)
 
 	for _, code := range []string{"qwerty", "", "FR", "fr_FR", "0", "_native"} {
 		var got any
@@ -361,7 +432,7 @@ func TestConformanceNamesAll(t *testing.T) {
 			}
 			fixtures.Equal(t, keys, value, id)
 		}
-		c.ids[id] = true
+		c.claim(id)
 		checked++
 	})
 	if checked != 130*4 {
@@ -394,16 +465,14 @@ func TestConformanceNamesOne(t *testing.T) {
 	}
 	c.lookup("names:one:enum:enum", names, locales.German, locales.French)
 	c.lookup("names:one:null:enum", names, nil, locales.French)
+	// A display locale that is no locale makes All fail as it makes One fail.
 	for _, display := range []string{"", "qwerty", "../data/de", "0"} {
-		id := "names:all-unknown:" + display
-		if got, err := names.All(display, locales.Unsorted); err == nil {
-			t.Errorf("case %s: PHP throws, the port gives %v", id, got)
-		} else if !errors.Is(err, locales.ErrUnknownLocale) {
-			t.Errorf("case %s: the port fails with %v, which is not ErrUnknownLocale", id, err)
-		} else if display != "" && err.Error() != "Unknown locale: "+display {
-			t.Errorf("case %s: the port says %q", id, err)
+		all, err := names.All(display, locales.Unsorted)
+		var first locales.LocaleData
+		if len(all) > 0 {
+			first = all[0]
 		}
-		c.ids[id] = true
+		c.outcome("names:all-unknown:"+display, first, err)
 	}
 
 	// PHP's one('', '') fails as one('_native', '_native') does: on the display locale.

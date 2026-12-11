@@ -19,32 +19,32 @@ import (
 
 // The adapter against the same fixtures as the root package: through the provider, the helpers
 // and the event, in a Laravel for Go application. The fixtures live in the module's testdata.
+//
+// The root package owns the counted replay of the fixtures: its tests compare each of the 4,147
+// cases exactly once, and hold each case to one test. This package replays two scenarios again
+// as an integration check of the adapter, and claims no case: a failure still names it.
 const fixturesDir = "../testdata/conformance"
 
-// compared is one test's record of the fixture cases it has compared, so that a test can say it
-// compared a whole group and none is left out.
-type compared struct {
+// cases is the test's copy of the fixtures.
+type cases struct {
 	t     *testing.T
 	cases fixtures.Set
-	ids   map[string]bool
 }
 
-func newCompared(t *testing.T) *compared {
+func newCases(t *testing.T) *cases {
 	t.Helper()
-	return &compared{t: t, cases: fixtures.Load(t, fixturesDir), ids: map[string]bool{}}
+	return &cases{t: t, cases: fixtures.Load(t, fixturesDir)}
 }
 
-// equal fails the test when the port's answer differs from the case's value.
-func (c *compared) equal(id string, got any) {
+// equal fails the test when the adapter's answer differs from the case's value.
+func (c *cases) equal(id string, got any) {
 	c.t.Helper()
-	c.ids[id] = true
 	fixtures.Equal(c.t, got, c.cases.Get(c.t, id), id)
 }
 
 // outcome compares a locale with its names, or its error, with the case's outcome.
-func (c *compared) outcome(id string, got locales.LocaleData, err error) {
+func (c *cases) outcome(id string, got locales.LocaleData, err error) {
 	c.t.Helper()
-	c.ids[id] = true
 	fixtures.Outcome(c.t, got, err, c.cases.Get(c.t, id), id)
 }
 
@@ -146,7 +146,7 @@ func optional(value string, ok bool) any {
 }
 
 // replay compares one case of a scenario with what the helpers answer for one context.
-func replay(t *testing.T, c *compared, sc scenario, ctx context.Context, dispatched *eventtest.Fake, id string) {
+func replay(t *testing.T, c *cases, sc scenario, ctx context.Context, dispatched *eventtest.Fake, id string) {
 	t.Helper()
 	rest := strings.TrimPrefix(id, "locales:"+sc.name+":")
 	parts := strings.Split(rest, ":")
@@ -225,7 +225,7 @@ func replay(t *testing.T, c *compared, sc scenario, ctx context.Context, dispatc
 }
 
 // replayLookup compares one lookup with an argument.
-func replayLookup(t *testing.T, c *compared, ctx context.Context, id, method string, arg locales.Arg) {
+func replayLookup(t *testing.T, c *cases, ctx context.Context, id, method string, arg locales.Arg) {
 	t.Helper()
 	switch method {
 	case "isAvailable":
@@ -248,7 +248,7 @@ func replayLookup(t *testing.T, c *compared, ctx context.Context, id, method str
 
 // setOutcome calls Set, then compares the application's locale and the LocaleUpdated events
 // with PHP's locale and events.
-func setOutcome(t *testing.T, c *compared, sc scenario, ctx context.Context, seen int, dispatched *eventtest.Fake, id string, arg locales.Arg) {
+func setOutcome(t *testing.T, c *cases, sc scenario, ctx context.Context, seen int, dispatched *eventtest.Fake, id string, arg locales.Arg) {
 	t.Helper()
 	next, switched, err := laravellocales.Set(ctx, arg)
 	if err != nil {
@@ -276,14 +276,16 @@ func TestConformanceHelpers(t *testing.T) {
 	for _, sc := range scenarios {
 		client, _ := project(t, sc)
 		dispatched := eventtest.New(client)
-		c := newCompared(t)
+		c := newCases(t)
+		replayed := 0
 		c.cases.StartingWith("locales:"+sc.name+":").All(t, func(_, id string, _ any) {
 			// Each case gets a context of its own, as each of PHP's calls ran on the application
 			// with the scenario's locale put back.
 			replay(t, c, sc, client.Context(), dispatched, id)
+			replayed++
 		})
-		if len(c.ids) != 111 {
-			t.Errorf("%s: compared %d fixture cases, want %d", sc.name, len(c.ids), 111)
+		if replayed != 111 {
+			t.Errorf("%s: replayed %d fixture cases, want %d", sc.name, replayed, 111)
 		}
 	}
 }

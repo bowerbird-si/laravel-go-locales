@@ -23,13 +23,22 @@ type Set map[string]json.RawMessage
 // notCases are the files that hold no cases: the manifest and the inventory.
 var notCases = []string{"manifest.json", "inventory.json"}
 
-// Load reads every case of the .json and .jsonl files in dir. The test fails when two cases share
-// an id.
+// Load reads every case of the .json and .jsonl files in dir. The test fails when the fixtures
+// can't be read or two cases share an id.
 func Load(t testing.TB, dir string) Set {
 	t.Helper()
-	entries, err := os.ReadDir(dir)
+	set, err := All(dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	return set
+}
+
+// All reads every case of the .json and .jsonl files in dir. It fails when two cases share an id.
+func All(dir string) (Set, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
 	}
 	set := Set{}
 	for _, entry := range entries {
@@ -40,7 +49,7 @@ func Load(t testing.TB, dir string) Set {
 		}
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		var rows []json.RawMessage
 		if strings.HasSuffix(name, ".jsonl") {
@@ -54,7 +63,7 @@ func Load(t testing.TB, dir string) Set {
 				Cases []json.RawMessage `json:"cases"`
 			}
 			if err := json.Unmarshal(data, &document); err != nil {
-				t.Fatalf("fixture %s: %v", name, err)
+				return nil, fmt.Errorf("fixture %s: %w", name, err)
 			}
 			rows = document.Cases
 		}
@@ -63,21 +72,21 @@ func Load(t testing.TB, dir string) Set {
 			if err := json.Unmarshal(row, &struct {
 				ID *string `json:"id"`
 			}{&id}); err != nil || id == "" {
-				t.Fatalf("fixture %s: a case has no id: %v", name, err)
+				return nil, fmt.Errorf("fixture %s: a case has no id: %v", name, err)
 			}
 			var value struct {
 				Value json.RawMessage `json:"value"`
 			}
 			if err := json.Unmarshal(row, &value); err != nil {
-				t.Fatalf("fixture %s, case %s: %v", name, id, err)
+				return nil, fmt.Errorf("fixture %s, case %s: %w", name, id, err)
 			}
 			if _, twice := set[id]; twice {
-				t.Fatalf("two cases share the id %s", id)
+				return nil, fmt.Errorf("two cases share the id %s", id)
 			}
 			set[id] = value.Value
 		}
 	}
-	return set
+	return set, nil
 }
 
 // Get decodes the value of a case.
