@@ -1,5 +1,7 @@
 package locales
 
+import "github.com/bowerbird-si/laravel-go-locales/internal/phpcmp"
+
 // Alias gives a canonical code the name the application uses for it.
 type Alias struct {
 	// Canonical is the canonical code, such as de_CH.
@@ -22,6 +24,9 @@ type Aliases []Alias
 type aliasIndex struct {
 	aliases map[string]string // canonical code as configured -> alias
 	codes   map[string]string // alias -> the last code in Aliases that has it
+	// numerals says whether a configured code or alias is a numeral, which PHP compares with
+	// another numeral as a number.
+	numerals bool
 }
 
 // newIndex indexes a list of aliases as PHP reads one: items() gives code -> alias, and
@@ -34,7 +39,9 @@ func newIndex(aliases Aliases) *aliasIndex {
 	// The codes in the order they were first given an alias, as a PHP array keeps its keys.
 	var order []string
 	for _, pair := range aliases {
+		index.numerals = index.numerals || phpcmp.Numeral(pair.Alias)
 		if _, seen := index.aliases[pair.Canonical]; !seen {
+			index.numerals = index.numerals || phpcmp.Numeral(pair.Canonical)
 			order = append(order, pair.Canonical)
 		}
 		index.aliases[pair.Canonical] = pair.Alias

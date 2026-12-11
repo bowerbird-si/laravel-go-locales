@@ -31,6 +31,13 @@ func Equal(a, b string) bool {
 	return Compare(a, b) == 0
 }
 
+// Numeral says whether PHP reads s as a number, so that it compares s with another numeric
+// string as a number: "01", "1" and "1.0" are numerals, and "1a" and "en" are not.
+func Numeral(s string) bool {
+	_, ok := readNumeral(s)
+	return ok
+}
+
 // Sort orders x as PHP's stable sort() does: equal values keep their order.
 func Sort(x []string) {
 	SortFunc(x, Compare)

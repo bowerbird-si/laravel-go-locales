@@ -481,6 +481,8 @@ tests = [
     "laravellocales/laravel_test.go::TestAliasesComeFromTheConfiguration",
     "testdata/conformance/locales.jsonl#locales:aliases:toAlias:fr",
     "testdata/conformance/locales.jsonl#locales:installed:toAlias:fr",
+    "conformance_service_test.go::TestACodeWrittenLikeAnIntegerStaysAString",
+    "conformance_service_test.go::TestAliasesThatSortInconsistentlyNeverPanic",
 ]
 
 [[ability]]

@@ -800,6 +800,267 @@ func TestAliasesOfOtherCodesAnswerAsPHPDoes(t *testing.T) {
 	}
 }
 
+// The answers PHP 8.5.12 gave when it was run against the packages at their pins, for aliases
+// that are numbers. Collection::contains() compares loosely, so isInstalled() and isProtected()
+// look the code up loosely, and set() sets what it was given.
+func TestMembershipIsLooseAsPHPDoes(t *testing.T) {
+	ctx := t.Context()
+	data := func(code string) locales.LocaleData {
+		return locales.LocaleData{Code: code, Alias: "x", Native: "n", Localized: "l"}
+	}
+	chained := func(locale string) *locales.Service {
+		root := t.TempDir()
+		write(t, filepath.Join(root, "fr.json"), "{}")
+		aliases := locales.Aliases{{Canonical: "01", Alias: "fr"}, {Canonical: "de", Alias: "01"}}
+		return locales.New(locales.Application{Locale: locale, FallbackLocale: "en", LangPath: root}, aliases)
+	}
+
+	// The installed list by code holds "01", which is no locale: an alias of an alias.
+	svc := chained("en")
+	for aliased, want := range map[bool][]string{false: {"01", "en"}, true: {"en"}} {
+		if got := svc.Installed(ctx, aliased); !slices.Equal(got, want) {
+			t.Errorf("Installed(%v) gives %q, want %q", aliased, got, want)
+		}
+	}
+	if svc.IsAvailable(ctx, "1") {
+		t.Error("1 is available")
+	}
+	for code, want := range map[string]bool{
+		"1": true, "01": false, "1.0": true, "1 ": true, "fr": true, "de": false, "en": true,
+	} {
+		if got := svc.IsInstalled(ctx, code); got != want {
+			t.Errorf("IsInstalled of %q gives %v, want %v", code, got, want)
+		}
+	}
+	for _, code := range []string{"1", "01"} {
+		if !svc.IsInstalled(ctx, data(code)) {
+			t.Errorf("IsInstalled of the data of %q gives false, want true", code)
+		}
+	}
+	for _, code := range []string{"1", "1.0", "0"} {
+		if svc.IsProtected(ctx, code) {
+			t.Errorf("%s is protected", code)
+		}
+	}
+	for code, want := range map[string]string{"1": "1", "01": "de", "fr": "01", "de": "de"} {
+		if got, ok := svc.FromAlias(ctx, code); !ok || got != want {
+			t.Errorf("FromAlias of %q gives %q, %v; want %q", code, got, ok, want)
+		}
+	}
+	for code, want := range map[string]string{"1": "1", "01": "fr", "de": "01"} {
+		if got, ok := svc.ToAlias(ctx, code); !ok || got != want {
+			t.Errorf("ToAlias of %q gives %q, %v; want %q", code, got, ok, want)
+		}
+	}
+	if _, err := svc.Info(ctx, "1"); err == nil || err.Error() != "Unknown locale: 1" {
+		t.Errorf("Info of 1 gives %v", err)
+	}
+	german := locales.LocaleData{Code: "de", Alias: "01", Native: "Deutsch", Localized: "German"}
+	for _, code := range []string{"01", "de"} {
+		if got, err := svc.Info(ctx, code); err != nil || got != german {
+			t.Errorf("Info of %q gives %v, %v; want %v", code, got, err, german)
+		}
+	}
+	for _, want := range []locales.LocaleChange{{Locale: "1", Previous: "en"}, {Locale: "1.0", Previous: "en"}} {
+		if _, change := svc.Set(ctx, want.Locale); change == nil || *change != want {
+			t.Errorf("Set of %q changed %v, want %v", want.Locale, change, want)
+		}
+	}
+	if _, change := svc.Set(ctx, data("1")); change == nil || change.Locale != "1" {
+		t.Errorf("Set of the data of 1 changed %v", change)
+	}
+	if _, change := svc.Set(ctx, "de"); change != nil {
+		t.Errorf("Set of de changed %v", change)
+	}
+	if got, want := svc.Protects(ctx, false), []string{"en"}; !slices.Equal(got, want) {
+		t.Errorf("Protects gives %q, want %q", got, want)
+	}
+	installed, err := svc.Data().Installed(ctx)
+	if err != nil || len(installed) != 2 || installed[0].Code != "de" || installed[0].Alias != "01" ||
+		installed[1].Code != "en" || installed[1].Alias != "en" {
+		t.Errorf("Data().Installed gives %v, %v; want de as 01 and en as en", installed, err)
+	}
+	if _, err := svc.Data().Uninstalled(ctx); err == nil {
+		t.Error("Data().Uninstalled succeeds where PHP fails: 01 has no row")
+	}
+
+	// The application's locale is fr, which the aliases hide: the fallback is the current locale.
+	svc = chained("fr")
+	for _, aliased := range []bool{false, true} {
+		if got := svc.Current(ctx, aliased); got != "en" {
+			t.Errorf("Current(%v) gives %q, want en", aliased, got)
+		}
+		if got, want := svc.Protects(ctx, aliased), []string{"en"}; !slices.Equal(got, want) {
+			t.Errorf("Protects(%v) gives %q, want %q", aliased, got, want)
+		}
+	}
+	if svc.IsProtected(ctx, "1") || svc.IsProtected(ctx, data("1")) {
+		t.Error("1 is protected")
+	}
+	if _, change := svc.Set(ctx, "1"); change == nil || change.Locale != "1" {
+		t.Errorf("Set of 1 changed %v", change)
+	}
+	if _, change := svc.Set(ctx, "de"); change != nil {
+		t.Errorf("Set of de changed %v", change)
+	}
+
+	// Numbers as aliases: the list by code is ordinary, and only what it holds is installed.
+	root := t.TempDir()
+	for _, file := range []string{"fr.json", "1", "01"} {
+		write(t, filepath.Join(root, file), "{}")
+	}
+	svc = locales.New(locales.Application{Locale: "en", FallbackLocale: "en", LangPath: root},
+		locales.Aliases{{Canonical: "fr", Alias: "1"}, {Canonical: "de", Alias: "01"}})
+	for aliased, want := range map[bool][]string{false: {"de", "en", "fr"}, true: {"01", "en"}} {
+		if got := svc.Installed(ctx, aliased); !slices.Equal(got, want) {
+			t.Errorf("Installed(%v) gives %q, want %q", aliased, got, want)
+		}
+	}
+	for code, want := range map[string]bool{"1": true, "01": true, "1.0": false, " 1": false, "1e0": false, "de": true, "fr": true} {
+		if got := svc.IsInstalled(ctx, code); got != want {
+			t.Errorf("IsInstalled of %q gives %v, want %v", code, got, want)
+		}
+	}
+	for _, code := range []string{"1", "01", "1.0"} {
+		if svc.IsProtected(ctx, code) {
+			t.Errorf("%s is protected", code)
+		}
+	}
+	if next, change := svc.Set(ctx, "01"); change == nil || change.Locale != "de" || svc.Current(next, false) != "de" {
+		t.Errorf("Set of 01 changed %v", change)
+	}
+	if _, change := svc.Set(ctx, "1.0"); change != nil {
+		t.Errorf("Set of 1.0 changed %v", change)
+	}
+	if _, change := svc.Set(ctx, data("1.0")); change != nil {
+		t.Errorf("Set of the data of 1.0 changed %v", change)
+	}
+	if slices.Contains(svc.Uninstalled(ctx, false), "de") {
+		t.Error("de isn't installed")
+	}
+}
+
+// The port's own answer for a canonical code that is written like an integer, which the README
+// lists as a difference. PHP turns the key "1" into an integer, so an alias configured for it
+// makes fromAlias("fr"), isAvailable("fr") and installed() by alias fail with a TypeError: PHP
+// 8.5.12 answered exactly that when it was run against the packages at their pins. The port
+// keeps the key as the code it is, as it does for any code that isn't one of the 129.
+func TestACodeWrittenLikeAnIntegerStaysAString(t *testing.T) {
+	ctx := t.Context()
+	svc := func(entries ...string) *locales.Service {
+		root := t.TempDir()
+		for _, entry := range entries {
+			write(t, filepath.Join(root, entry), "{}")
+		}
+		return locales.New(locales.Application{Locale: "en", FallbackLocale: "en", LangPath: root},
+			locales.Aliases{{Canonical: "1", Alias: "fr"}})
+	}
+	none := svc()
+	for code, want := range map[string]string{"1": "fr", "fr": "fr"} {
+		if got, ok := none.ToAlias(ctx, code); !ok || got != want {
+			t.Errorf("ToAlias of %q gives %q, %v; want %q", code, got, ok, want)
+		}
+	}
+	if got, ok := none.FromAlias(ctx, "fr"); !ok || got != "1" {
+		t.Errorf("FromAlias of fr gives %q, %v; want the code 1", got, ok)
+	}
+	if none.IsAvailable(ctx, "fr") {
+		t.Error("fr is available behind the alias of 1")
+	}
+	if got := none.Current(ctx, true); got != "en" {
+		t.Errorf("Current gives %q, want en", got)
+	}
+	if got := len(none.Available(ctx, true)); got != 129 {
+		t.Errorf("Available by alias lists %d locales, want 129", got)
+	}
+	if got, want := none.Installed(ctx, false), []string{"en"}; !slices.Equal(got, want) {
+		t.Errorf("Installed gives %q, want %q", got, want)
+	}
+	// An entry named 1 is installed by its alias in PHP, which then fails; here it is no locale.
+	withFile := svc("1.json")
+	for _, aliased := range []bool{false, true} {
+		if got, want := withFile.Installed(ctx, aliased), []string{"en"}; !slices.Equal(got, want) {
+			t.Errorf("Installed(%v) gives %q, want %q", aliased, got, want)
+		}
+	}
+	if _, change := withFile.Set(ctx, "1"); change != nil {
+		t.Errorf("Set of 1 changed %v", change)
+	}
+}
+
+// The answers PHP 8.5.12 gave when it was run against the packages at its pins, for entries of
+// the language directory that only look like a locale, and for a current locale and a fallback
+// locale that come from the configured fallback and from its alias.
+func TestWhatTheLanguageDirectoryCounts(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	lang := filepath.Join(root, "lang")
+	// The name without its last extension must be the locale, and only *.json counts below vendor.
+	for _, entry := range []string{"sv.json.bak", "vendor/acme/sv.php", "vendor/acme/de.json.bak", ".de.json", "fr.json.bak", "en"} {
+		if entry == "en" {
+			mkdir(t, filepath.Join(lang, entry))
+			continue
+		}
+		mkdir(t, filepath.Join(lang, filepath.Dir(filepath.FromSlash(entry))))
+		write(t, filepath.Join(lang, filepath.FromSlash(entry)), "{}")
+	}
+	aliases := locales.Aliases{{Canonical: "en", Alias: "en-US"}, {Canonical: "de", Alias: "de-CH"}}
+	svc := locales.New(locales.Application{Locale: "zz", FallbackLocale: "xx", LangPath: lang}, aliases)
+	for aliased, want := range map[bool][]string{false: {"en"}, true: {"en-US"}} {
+		if got := svc.Installed(ctx, aliased); !slices.Equal(got, want) {
+			t.Errorf("Installed(%v) gives %q, want %q", aliased, got, want)
+		}
+	}
+	for code, want := range map[string]bool{"sv": false, "de": false, "en-US": true} {
+		if got := svc.IsInstalled(ctx, code); got != want {
+			t.Errorf("IsInstalled of %s gives %v, want %v", code, got, want)
+		}
+	}
+	// Neither the locale nor the fallback is a locale: the fallback is en, under its alias.
+	for _, aliased := range []bool{false, true} {
+		want := "en"
+		if aliased {
+			want = "en-US"
+		}
+		if got := svc.Current(ctx, aliased); got != want {
+			t.Errorf("Current(%v) gives %q, want %q", aliased, got, want)
+		}
+		if got := svc.Fallback(ctx, aliased); got != want {
+			t.Errorf("Fallback(%v) gives %q, want %q", aliased, got, want)
+		}
+	}
+
+	// The locale isn't a locale and the fallback is: the fallback is the current locale, by its
+	// alias when aliases are asked for.
+	svc = locales.New(locales.Application{Locale: "zz", FallbackLocale: "de", LangPath: lang}, aliases)
+	for aliased, want := range map[bool]string{false: "de", true: "de-CH"} {
+		if got := svc.Current(ctx, aliased); got != want {
+			t.Errorf("Current(%v) gives %q, want %q", aliased, got, want)
+		}
+		if got := svc.Fallback(ctx, aliased); got != want {
+			t.Errorf("Fallback(%v) gives %q, want %q", aliased, got, want)
+		}
+		if got := svc.Protects(ctx, aliased); !slices.Equal(got, []string{want}) {
+			t.Errorf("Protects(%v) gives %q, want %q", aliased, got, want)
+		}
+	}
+	if got, err := svc.Info(ctx, nil); err != nil || got.Code != "de" {
+		t.Errorf("Info of the current locale gives %v, %v; want de", got, err)
+	}
+}
+
+// LocaleOf finds the locale of a code, and ParseLocale gives that locale and not another.
+func TestParseLocaleGivesTheCodeItsLocale(t *testing.T) {
+	for code, want := range map[string]locales.Locale{"pt_BR": locales.PortugueseBrazil, "sv": locales.Swedish, "de_CH": locales.GermanSwitzerland} {
+		if got, err := locales.ParseLocale(code); err != nil || got != want || got.String() != code {
+			t.Errorf("ParseLocale(%q) gives %v, %v; want %v", code, got, err, want)
+		}
+		if got, ok := locales.LocaleOf(code); !ok || got != want {
+			t.Errorf("LocaleOf(%q) gives %v, %v; want %v", code, got, ok, want)
+		}
+	}
+}
+
 // sweepMethods names the sweep ids of the oracle after the lookups they call.
 var sweepMethods = map[string]string{
 	"is-available": "isAvailable", "is-installed": "isInstalled", "is-protected": "isProtected",

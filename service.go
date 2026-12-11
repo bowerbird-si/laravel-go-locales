@@ -138,16 +138,47 @@ func (s *Service) IsAvailable(ctx context.Context, locale Arg) bool {
 
 // IsInstalled says whether the locale's translations are in the language directory, or it is
 // protected. PHP: Locales::isInstalled($locale).
+//
+// The code is looked up in the installed list as PHP's Collection::contains() looks it up,
+// loosely: with the aliases `'01' => 'fr'` and `'de' => '01'`, the list holds "01", and "1" and
+// "1.0" are in it. The language directory is read only for a code the list can hold, so a
+// request that asks for any other string costs no reading of the directory.
 func (s *Service) IsInstalled(ctx context.Context, locale Arg) bool {
 	code, ok := s.index.canonical(locale)
-	return ok && slices.Contains(s.installedList(ctx, false), code)
+	if !ok || !s.installable(ctx, code) {
+		return false
+	}
+	for _, installed := range s.installedList(ctx, false) {
+		if phpcmp.Equal(installed, code) {
+			return true
+		}
+	}
+	return false
 }
 
-// IsProtected says whether the locale is the current one or the fallback one. PHP:
-// Locales::isProtected($locale).
+// installable says whether the installed list can hold code. A value the language directory
+// adds is published, so it is a canonical code or a code an alias is configured for; the other
+// values are the current locale and the fallback locale, which are of the same kinds. PHP
+// compares two numeric strings as numbers, so a numeral is looked up only where a configured
+// code or an alias is one.
+func (s *Service) installable(ctx context.Context, code string) bool {
+	if s.publishes(code) {
+		return true
+	}
+	current, fallback := s.Current(ctx, false), s.Fallback(ctx, false)
+	return code == current || code == fallback || phpcmp.Numeral(code) && s.index.numerals
+}
+
+// IsProtected says whether the locale is the current one or the fallback one, as PHP's
+// Collection::contains() compares it with them: loosely. PHP: Locales::isProtected($locale).
 func (s *Service) IsProtected(ctx context.Context, locale Arg) bool {
 	code, ok := s.index.canonical(locale)
-	return ok && (code == s.Current(ctx, false) || code == s.Fallback(ctx, false))
+	if !ok {
+		return false
+	}
+	// PHP builds protects(false) once; the current locale is asked for before the fallback one.
+	current := s.Current(ctx, false)
+	return phpcmp.Equal(code, current) || phpcmp.Equal(code, s.Fallback(ctx, false))
 }
 
 // Info returns the locale with its names, named in the current locale. PHP:
