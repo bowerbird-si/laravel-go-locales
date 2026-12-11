@@ -34,9 +34,10 @@ type service struct {
 	locales *locales.Service
 }
 
-// Register builds the locale service of the application and installs it. Laravel may call
-// Register more than once for one Package, so it keeps nothing on the package: one Package value
-// serves several applications.
+// Register builds the locale service of the application and installs it. PHP: the container
+// resolves MainService for the Locales facade, on config('localization_main.aliases'). Laravel may
+// call Register more than once for one Package, so it keeps nothing on the package: one Package
+// value serves several applications.
 func (p Package) Register(app *laravel.Registrar) error {
 	env := app.Env()
 	cfg := Config{}

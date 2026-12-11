@@ -52,9 +52,32 @@ asks: with the same alias for two codes, the pair given later wins it, and a cod
 another's alias resolves to that other locale. `Aliases` is a list of pairs in the order the
 application gives them, as PHP keeps an array.
 
+Don't configure a code that is written like an integer, such as `"1"`: PHP turns such a key into
+an integer and then fails on it, and the port keeps it as a string that is no locale, so nothing is
+installed for it. The README's [Differences from PHP](../README.md#differences-from-php) has both.
+
 ## The language directory
 
 `Installed` lists the locales whose translations are in the language directory: `resources/lang`
 when that directory exists, and `lang` in the application's base path otherwise, unless `LangPath`
-says otherwise. An entry that leads out of the base path, a link included, is left out.
-[Locales and names](locales.md#the-lists-of-the-service) says which entries count.
+says otherwise. [Locales and names](locales.md#the-lists-of-the-service) says which entries count.
+
+The package holds the directory it finds itself to the base path, as PHP holds it: an entry that
+leads out of the base path, a link included, is left out, and a language directory that is itself
+a link out of it gives no installed locale. A `LangPath` set in code is read wherever it is, and is
+then the boundary of its own: its entries may lead anywhere inside it and nowhere outside it.
+
+## A locale from a request
+
+A locale that comes from a request, a route parameter, a header or a session value, is only looked
+up: it is compared with the canonical codes and the aliases, and it is never used as a path. Two
+things are up to the application:
+
+- Limit the length of the value before the call. The error for an unknown locale repeats the value
+  it was given, as PHP's exception does, so a log line that prints it is as long as the value.
+- Quote the value when it is logged, as any other input: it can hold line breaks and control
+  characters.
+
+`IsInstalled` and `Set` read the language directory only for a code their list can hold: a
+canonical code, an alias, the current or the fallback locale, or a numeral where an alias is one.
+Any other string costs no reading of the directory.

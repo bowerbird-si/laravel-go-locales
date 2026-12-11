@@ -12,8 +12,13 @@ panic (`TestALocaleOfAnotherTypeIsNoLocale`).
 ## Rebuild the data
 
 `internal/gen` builds `data/native-names.json.gz`, `data/PROVENANCE.json` and `locale_gen.go` from
-two of the pinned PHP packages. It reads each from a Git checkout at the commit `internal/gen`
-pins, and from nowhere else: a checkout at another commit is refused.
+two of the pinned PHP packages. It reads each as Git objects from a checkout at the commit
+`internal/gen` pins, with Git's replacement objects turned off and without Git's configuration
+from outside the checkout: a checkout whose `HEAD` is another commit is refused.
+
+Run it on a checkout you cloned yourself. The pin names the commit; it doesn't prove that the
+object database of a checkout someone else prepared is GitHub's. For a checkout you don't trust,
+fetch the pin into a fresh clone instead, and run `git fsck` there first.
 
 ```sh
 git clone https://github.com/Laravel-Lang/native-locale-names /tmp/native-locale-names

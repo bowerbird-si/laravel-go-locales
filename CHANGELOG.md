@@ -19,5 +19,7 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
   current locale and sets it on the context of a request, job or command.
 - `AcceptsInput` and `Normalize`: the two calls of `Locales` that PHP needs for a value it didn't
   type.
-- The `laravellocales` package for Laravel for Go: `New` and `Register` (PHP's service provider),
-  `Config`, `From`, a helper for each call of the `Locales` facade, and the `LocaleUpdated` event.
+- The `laravellocales` package for Laravel for Go: `New` and `Register`, which install the service
+  the `Locales` facade resolves in PHP, `Config`, `From`, a helper for each call of the facade that
+  reads the application, and the `LocaleUpdated` event. `AcceptsInput` and `Normalize` are in the
+  root package, and there is no `Reload`.

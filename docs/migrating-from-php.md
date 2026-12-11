@@ -67,6 +67,9 @@ names := locales.NativeNames(locales.French.String(), locales.SortByKey)
   code or an alias), a `locales.Locale`, a `locales.LocaleData` or nil. `locales.AcceptsInput`
   says whether a value is one, and a value of another type is no locale: the lookups that can fail
   give an error that matches `locales.ErrInvalidArgument`, and the others answer as for no locale.
+  `LocaleNames.One` and `All` take `Arg` too, which is wider than PHP: `one()` and `all()` take a
+  `Locale`, a string or null for the display locale, no `LocaleData`, and `one()` no null for the
+  locale itself.
 - PHP's boolean argument `$aliased` stays one argument: `Available(ctx, true)` gives aliases, and
   `Available(ctx, false)` canonical codes.
 - A method that answers `null` in PHP returns a second value of false. A method that throws returns
@@ -76,7 +79,8 @@ names := locales.NativeNames(locales.French.String(), locales.SortByKey)
 
 ## Differences from PHP
 
-Every difference is `diverged` in [`parity.toml`](../parity.toml), and the README lists them.
+Every difference is listed in the README. The ones that belong to one ability are `diverged` in
+[`parity.toml`](../parity.toml).
 
 - **The locale is set on a context.** `laravellocales.Set` returns the context that carries the
   locale for the rest of the request, job or command, and dispatches `LocaleUpdated`. PHP changes
@@ -86,12 +90,20 @@ Every difference is `diverged` in [`parity.toml`](../parity.toml), and the READM
 - **No file helpers.** `Path::resolve()`, `Path::exists()`, `Filesystem::load()` and
   `Filesystem::store()` have no file to work on. An empty or unknown locale gives the native names
   in both; a path in the locale, such as `../data/en`, gives the native names here and reaches
-  another file in PHP.
+  another file in PHP. A default without names, `LocaleNames::$default` set to a locale that has
+  no file, gives an empty list where PHP throws a `TypeError`.
 - **No `Arr` helpers.** `Arr::sort()`, `Arr::ksort()` and `Arr::sortBy()` wrap PHP's sort functions
   for any array. Go sorts its own slices, and `SortBy` orders the names.
 - **Any language directory.** `Installed` leaves out an entry that leads out of the project root, a
   link included: PHP throws a `SourcePathException` for it, because its filesystem helper also
-  writes there, and this package opens no file.
+  writes there, and this package opens no file. It holds the language directory the adapter finds
+  itself to the application's base path: one that is a link out of it gives no installed locale. A
+  language directory set in code is read wherever it is.
+- **A code written like an integer.** PHP turns the key of an array that is written like an
+  integer, `"1"` or `"10"`, into an integer, and an alias configured for such a code then makes
+  `fromAlias()`, `installed()`, `isInstalled()`, `info()` and `set()` throw a `TypeError`. The port
+  keeps the code as the string: the alias resolves, and a call that PHP fails answers as for a code
+  the project doesn't publish.
 - **A missing row is an error.** `LocaleNames::one()` with a locale that has no row makes PHP read
   an undefined array key (a warning, which Laravel turns into an exception). The port returns an
   error that matches `locales.ErrUnknownLocale`.
@@ -107,3 +119,6 @@ Every difference is `diverged` in [`parity.toml`](../parity.toml), and the READM
   call.
 - The lists are sorted with PHP's `sort()`, which compares two numeric strings as numbers. An alias
   such as `"10"` sorts after `"9"`, and `"01"` and `"1"` are one value in a list.
+- A locale that comes from a request is looked up and never used as a path. Limit its length
+  before the call, and quote it in logs: the error for an unknown locale repeats the value, as
+  PHP's exception does.

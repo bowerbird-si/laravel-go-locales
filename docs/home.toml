@@ -28,4 +28,4 @@ code = "french := locales.NativeNames(\"fr\", locales.SortByKey)\n// The name of
 
 [[example]]
 title = "Switch the language of a request"
-code = "ctx, switched, err := laravellocales.Set(r, \"de-CH\")\nif err != nil {\n\treturn web.Fail(err)\n}\nreturn next(r.WithContext(ctx))"
+code = "ctx, _, err := laravellocales.Set(r, \"de-CH\")\nif err != nil {\n\treturn web.Fail(err)\n}\nreturn next(r.WithContext(ctx))"

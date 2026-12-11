@@ -15,8 +15,9 @@ process would leak one request's locale into the others.
 The root package takes what it needs to know about the application as a value, `Application`: the
 configured locale, the fallback locale, the language directory and the project root. The locale
 that `Set` sets lives on the `context.Context` every method of the service takes first, under a key
-that is private to the package. `Set` returns the context to pass on, as the framework's own
-`log.With` does, and reports what changed; it dispatches nothing.
+that is private to the package and holds the service itself, so that a context one service's `Set`
+returned still reads the configured locale on another. `Set` returns the context to pass on, as the
+framework's own `log.With` does, and reports what changed; it dispatches nothing.
 
 The adapter builds the `Application` from its `Config`, whose locale and fallback come from
 `APP_LOCALE` and `APP_FALLBACK_LOCALE`, and dispatches `LocaleUpdated` through the framework's

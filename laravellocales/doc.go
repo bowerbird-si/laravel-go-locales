@@ -1,5 +1,5 @@
 // Package laravellocales installs the locale service in a Laravel for Go application: the
-// configuration, the service provider and the helpers of PHP's laravel-lang/locales.
+// configuration, the service and the helpers of PHP's laravel-lang/locales.
 //
 // A Go port of three packages of [Laravel-Lang](https://laravel-lang.com), all MIT:
 // [laravel-lang/locales] 20.2.0, [laravel-lang/locale-list] 20.2.0 and
@@ -11,7 +11,7 @@
 //
 //	laravel.Options{
 //		Packages: []laravel.Package{
-//			laravellocales.New(func(cfg *laravellocales.Config) {
+//			laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
 //				cfg.Aliases = locales.Aliases{{Canonical: "de_CH", Alias: "de-CH"}}
 //			}),
 //		},

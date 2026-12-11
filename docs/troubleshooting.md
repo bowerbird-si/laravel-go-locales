@@ -35,14 +35,16 @@ middleware on every request. See [Switch the language of a request](cookbook.md#
 
 **Symptom:** `Installed` leaves out a locale whose file is in the language directory.
 
-**Cause:** one of four things. The name starts with a dot. The name isn't a canonical code or an
+**Cause:** one of five things. The name starts with a dot. The name isn't a canonical code or an
 alias of one, as `fr-FR` is not when the alias wasn't configured. The file is deeper than the
 service reads: only entries directly in the directory and `*.json` files one level below `vendor`
-count. Or the entry leads out of the project's base path, a link included.
+count. The entry leads out of the project's base path, a link included. Or the language directory
+itself is a link out of the base path, which leaves nothing in it installed.
 
 **Fix:** rename the entry to the code or to a configured alias, move it, or keep it inside the
-base path. The name without its last extension counts, so `fr.json.bak` gives `fr.json`, which is
-no locale.
+base path. To keep the translations outside the project, set `LangPath` in code: such a directory
+is read wherever it is. The name without its last extension counts, so `fr.json.bak` gives
+`fr.json`, which is no locale.
 
 ## `Info` fails with `Unknown locale`
 
@@ -52,7 +54,7 @@ no locale.
 case-sensitive: `de_DE` and `DE` aren't locales either.
 
 **Fix:** use the canonical code `de`, or add the alias to `laravellocales.Config`:
-`locales.Aliases{{Canonical: "de_CH", Alias: "de-CH"}}`. See [Aliases](configuration.md#aliases).
+`locales.Aliases{{Canonical: "de", Alias: "de-DE"}}`. See [Aliases](configuration.md#aliases).
 
 ## `Info` fails with `invalid argument`
 

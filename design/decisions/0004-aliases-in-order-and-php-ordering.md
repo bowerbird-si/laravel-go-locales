@@ -18,8 +18,9 @@ strings as text. That comparison is no total order: `"2" < "10" < "1a" < "2"`.
   ordered with an insertion sort that only asks that comparison, and thinned by comparing each
   value with every value kept, as `in_array()` does.
 - The language directory is read as `glob()` reads it: by name, without the entries that start with
-  a dot, and an exact duplicate is dropped when it is met, which leaves `unique()`'s result the
-  same at a cost that doesn't grow with the directory.
+  a dot. A name that can't give an installed locale, by code or by alias, isn't resolved. An exact
+  duplicate is dropped when it is met, which leaves `unique()`'s result the same at a cost that
+  doesn't grow with the directory.
 - Where the comparison has a cycle, the port keeps its own order and says so in the README.
 
 ## Consequences
@@ -29,4 +30,6 @@ strings as text. That comparison is no total order: `"2" < "10" < "1a" < "2"`.
 - An alias whose code isn't one of the 129 is read as PHP reads it. It can shadow a locale there,
   and the port answers the same; `Data` returns an error where PHP then throws.
 - The cost of `Installed` is linear in the entries of the directory and quadratic in at most the
-  locales.
+  locales. `IsInstalled` reads the directory only for a code its list can hold: a canonical code,
+  a code an alias is configured for, the current or the fallback locale, or a numeral where an
+  alias is one. A request that asks for any other string costs no reading.
