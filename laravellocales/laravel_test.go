@@ -336,6 +336,24 @@ func TestAMiddlewareSetsTheLocaleOfItsRequest(t *testing.T) {
 	client.Get("/locale").AssertOK().AssertSee("en")
 }
 
+// An application that sets neither APP_LOCALE nor APP_FALLBACK_LOCALE has en as its locale and as
+// its fallback locale, as a Laravel application has through its config/app.php.
+func TestTheLocaleDefaultsToEnglish(t *testing.T) {
+	root := t.TempDir()
+	makeEntries(t, filepath.Join(root, "lang"), []string{"file:en.json", "file:fr.json"})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{laravellocales.New()}},
+		laraveltest.Env(map[string]string{"APP_BASE_PATH": root}))
+	ctx := client.Context()
+	for _, answer := range []struct {
+		name string
+		got  string
+	}{{"Current", laravellocales.Current(ctx, false)}, {"Fallback", laravellocales.Fallback(ctx, false)}} {
+		if answer.got != "en" {
+			t.Errorf("%s gives %q without APP_LOCALE, want en", answer.name, answer.got)
+		}
+	}
+}
+
 // The helpers read the service from the application's context: outside it they panic, as every
 // helper of the framework does.
 func TestTheHelpersNeedTheApplication(t *testing.T) {

@@ -192,6 +192,7 @@ tests = [
     "testdata/conformance/names.json#names:one:enum:enum",
     "testdata/conformance/names_aliases.json#names:one-aliases:de_DE:fr_FR",
 ]
+core = true
 
 [[ability]]
 id = "names.all"
@@ -506,6 +507,7 @@ tests = [
     "laravellocales/laravel_test.go::TestProviderRegistersTheService",
     "testdata/conformance/locales.jsonl#locales:installed:current:canonical",
     "testdata/conformance/locales.jsonl#locales:unknown:current:aliased",
+    "laravellocales/laravel_test.go::TestTheLocaleDefaultsToEnglish",
 ]
 core = true
 
@@ -516,6 +518,7 @@ status = "covered"
 tests = [
     "laravellocales/laravel_test.go::TestProviderRegistersTheService",
     "testdata/conformance/locales.jsonl#locales:null-fallback:fallback:canonical",
+    "laravellocales/laravel_test.go::TestTheLocaleDefaultsToEnglish",
 ]
 core = true
 
