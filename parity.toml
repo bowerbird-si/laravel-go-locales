@@ -490,13 +490,16 @@ tests = [
 id = "locales.installed.outside-root"
 upstream = "Locales::installed() throws SourcePathException for an entry of the language directory that leads out of base_path(), a linked directory included"
 status = "diverged"
-reason = "PHP throws a SourcePathException for an entry of the language directory that leads out of the project root, and refuses the whole list, because its filesystem helper also writes and deletes there. The port leaves that entry out and lists the rest, and it opens no file. It holds the language directory the adapter finds itself to the application's base path, as PHP holds it: one that leads out of it gives no installed locale. A language directory set in code is read wherever it is."
+reason = "PHP throws a SourcePathException for an entry of the language directory that leads out of the project root, and refuses the whole list, because its filesystem helper also writes and deletes there. The port leaves that entry out and lists the rest, and it opens no file. It holds the language directory the adapter finds itself to the application's base path, as PHP holds it: one that leads out of it gives no installed locale. A language directory set in code is read wherever it is: inside the base path under the same rule, and outside it as the boundary of its own. A file, or a path that leaves the project through a link or through `..`, gives no installed locale."
 tests = [
     "conformance_service_test.go::TestInstalledReadsAnyDirectoryItIsGiven",
     "conformance_service_test.go::TestAVendorDirectoryOutOfTheBoundaryIsLeftOut",
     "conformance_service_test.go::TestTheLanguageDirectoryIsHeldToTheProject",
     "laravellocales/laravel_test.go::TestALinkOutOfTheProjectIsLeftOut",
     "laravellocales/laravel_test.go::TestTheLanguageDirectoryIsHeldToTheApplication",
+    "conformance_service_test.go::TestTheLanguagePathIsResolvedAsPHPResolvesIt",
+    "laravellocales/laravel_test.go::TestALanguageDirectorySetInCodeInsideTheApplicationFollowsIt",
+    "internal/fspath/fspath_test.go::TestResolveAppliesDotDotAfterTheLinks",
 ]
 
 [[ability]]
@@ -528,6 +531,7 @@ upstream = "lang_path(): resources/lang when that directory exists, else lang/ i
 status = "covered"
 tests = [
     "laravellocales/laravel_test.go::TestTheLanguageDirectoryDefaultsLikePHP",
+    "laravellocales/laravel_test.go::TestALanguageDirectorySetInCodeInsideTheApplicationFollowsIt",
 ]
 
 [[ability]]

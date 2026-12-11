@@ -204,6 +204,46 @@ func TestTheLanguageDirectoryIsHeldToTheApplication(t *testing.T) {
 	}
 }
 
+// A language directory set in code inside the application follows the rule of the directory the
+// package finds, however the path is spelled: an entry that leads to another file or directory of
+// the application counts, as it does in PHP 8.5.12, which lists da, en, fr and ja for each of
+// these spellings. With the link out of the application PHP refuses the whole list; the port
+// leaves that entry out.
+func TestALanguageDirectorySetInCodeInsideTheApplicationFollowsIt(t *testing.T) {
+	root := t.TempDir()
+	custom := filepath.Join(root, "custom")
+	makeEntries(t, custom, []string{"file:en.json", "file:fr.json"})
+	makeEntries(t, filepath.Join(root, "other"), []string{"file:da.json"})
+	if err := os.WriteFile(filepath.Join(root, "ja.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "sv.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, link := range [][2]string{
+		{filepath.Join(custom, "ja.json"), filepath.Join(root, "ja.json")},
+		{filepath.Join(custom, "da"), filepath.Join(root, "other")},
+		{filepath.Join(custom, "sv.json"), filepath.Join(outside, "sv.json")},
+	} {
+		if err := os.Symlink(link[1], link[0]); err != nil {
+			t.Skipf("links aren't available: %v", err)
+		}
+	}
+	t.Chdir(root)
+
+	for _, spelled := range []string{custom, "custom", "./custom/"} {
+		ctx := application(t, root, laravel.Options{
+			Packages: []laravel.Package{laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
+				cfg.LangPath = spelled
+			})},
+		}).Context()
+		if got, want := laravellocales.Installed(ctx, false), []string{"da", "en", "fr", "ja"}; !slices.Equal(got, want) {
+			t.Errorf("%q set in code: Installed gives %q, want %q", spelled, got, want)
+		}
+	}
+}
+
 // Set changes the locale of the context it is given, the listeners hear of it with the new
 // locale, and the next context starts with APP_LOCALE again.
 func TestSetChangesTheLocaleOfTheContext(t *testing.T) {

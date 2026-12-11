@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-locales/internal/fspath"
 )
 
 // discovered returns the names the language directory gives its entries, in the order PHP's
@@ -56,20 +58,22 @@ func (s *Service) jsonFile(name string) bool {
 // otherwise, so that an application can keep its translations anywhere.
 //
 // Both are empty when the service reads no directory: the language path is empty, it doesn't
-// resolve, or it leads out of the project root. PHP throws a SourcePathException for the last,
-// and the port finds nothing installed there.
+// resolve (a missing directory, a file, or a `..` that follows a missing component), or it leads
+// out of the project root. PHP throws a SourcePathException for a path that leaves the project
+// and for a file, and gives no entries for a missing directory; the port finds nothing installed
+// for each.
 func (s *Service) directories() (lang, boundary string) {
 	if s.app.LangPath == "" {
 		return "", ""
 	}
 	var err error
-	if lang, err = resolve(s.app.LangPath); err != nil {
+	if lang, err = fspath.Resolve(s.app.LangPath); err != nil {
 		return "", ""
 	}
 	if s.app.ProjectRoot == "" {
 		return lang, lang
 	}
-	root, err := resolve(s.app.ProjectRoot)
+	root, err := fspath.Resolve(s.app.ProjectRoot)
 	if err != nil || !within(root, lang) {
 		return "", ""
 	}
@@ -109,20 +113,11 @@ var readDir = os.ReadDir
 
 // resolved is the path as the system resolves it, links included, when it leads inside boundary.
 func resolved(path, boundary string) (string, bool) {
-	target, err := resolve(path)
+	target, err := fspath.Resolve(path)
 	if err != nil || !within(boundary, target) {
 		return "", false
 	}
 	return target, true
-}
-
-// resolve is a path as the system resolves it, links included.
-func resolve(path string) (string, error) {
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	return filepath.EvalSymlinks(absolute)
 }
 
 // within says whether path is root or lies below it. Both are resolved paths.

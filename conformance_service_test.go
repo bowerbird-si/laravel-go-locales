@@ -447,6 +447,54 @@ func TestTheLanguageDirectoryIsHeldToTheProject(t *testing.T) {
 	}
 }
 
+// The answers PHP 8.5.12 gave when it was run against the packages at its pins, for a language
+// path that holds `..` or a link. PHP's realpath() applies `..` after the links before it were
+// resolved, and refuses a `..` that follows a missing directory, a path that leaves the project
+// and a file. The port answers the same where PHP answers, and finds nothing installed where PHP
+// refuses. The path gives the same answer relative to the project and absolute.
+func TestTheLanguagePathIsResolvedAsPHPResolvesIt(t *testing.T) {
+	ctx := t.Context()
+	base := t.TempDir()
+	project := filepath.Join(base, "project")
+	lang := filepath.Join(project, "lang")
+	mkdir(t, lang)
+	mkdir(t, filepath.Join(project, "actual", "child"))
+	for _, file := range []string{"lang/en.json", "lang/fr.json", "lang/sv.json", "actual/de.json", "afile"} {
+		write(t, filepath.Join(project, filepath.FromSlash(file)), "{}")
+	}
+	outside := filepath.Join(base, "outside")
+	mkdir(t, outside)
+	for _, link := range [][2]string{
+		{filepath.Join(project, "in"), filepath.Join(project, "actual", "child")},
+		{filepath.Join(project, "out"), outside},
+	} {
+		if err := os.Symlink(link[1], link[0]); err != nil {
+			t.Skipf("links aren't available: %v", err)
+		}
+	}
+	t.Chdir(project)
+
+	answers := map[string][]string{
+		"lang":            {"en", "fr", "sv"},
+		"lang/../lang":    {"en", "fr", "sv"},
+		"in/..":           {"de", "en"}, // the link is resolved before `..` counts
+		"actual":          {"de", "en"},
+		"missing":         {"en"}, // a missing directory has no entries
+		"missing/../lang": {"en"}, // PHP refuses: `..` follows a missing directory
+		"out":             {"en"}, // PHP refuses: the link leads out of the project
+		"out/..":          {"en"}, // PHP refuses: the link leads out of the project
+		"afile":           {"en"}, // PHP refuses: a file
+	}
+	for path, want := range answers {
+		for _, spelled := range []string{path, project + string(filepath.Separator) + path} {
+			app := locales.Application{Locale: "en", FallbackLocale: "en", LangPath: spelled, ProjectRoot: project}
+			if got := locales.New(app, nil).Installed(ctx, false); !slices.Equal(got, want) {
+				t.Errorf("Installed with the language path %q gives %q, want %q", spelled, got, want)
+			}
+		}
+	}
+}
+
 // PHP's comparison is no total order: "2" and "10" compare as numbers, "10" and "1a" as text, and
 // "1a" and "2" as text. The port's sort only asks the comparison, so it ends, and the list is
 // still every locale once. The order is then the port's own, which the README says.
