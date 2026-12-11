@@ -83,7 +83,8 @@ func loadTables() *nameTables {
 	}
 	t.byCode = make(map[string]int, len(native))
 	for _, pair := range native {
-		if len(pair) != 2 {
+		// A JSON null reads as an empty string, so an empty value is no code or name either.
+		if len(pair) != 2 || pair[0] == "" || pair[1] == "" {
 			corrupt(fmt.Sprintf("%s.json has a row that isn't a code and a name", NativeDisplay))
 		}
 		if _, seen := t.byCode[pair[0]]; seen {
@@ -111,7 +112,7 @@ func loadTables() *nameTables {
 		file := &nameFile{names: make([]string, len(t.codes))}
 		placed := make([]bool, len(t.codes))
 		for _, pair := range pairs {
-			if len(pair) != 2 {
+			if len(pair) != 2 || pair[0] == "" || pair[1] == "" {
 				corrupt(fmt.Sprintf("%s.json has a row that isn't a code and a name", display))
 			}
 			i, ok := t.byCode[pair[0]]
