@@ -17,9 +17,6 @@ import (
 // what the pinned PHP packages produced, and a failure names the case.
 const fixturesDir = "testdata/conformance"
 
-// unknownLocale is PHP's exception class in a failed outcome.
-const unknownLocale = `LaravelLang\Exceptions\UnknownLocaleException`
-
 // compare is one test's record of the fixture cases it has compared, so that each test can say
 // it compared a whole group and none is left out.
 type compare struct {
@@ -46,34 +43,11 @@ func (c *compare) equal(id string, got any) {
 	fixtures.Equal(c.t, got, c.get(id), id)
 }
 
-// outcome compares a locale with its names, or the error that replaced it, with a PHP outcome: a
-// plain value is a success, and an object with "ok": false is a failure.
+// outcome compares a locale with its names, or the error that replaced it, with the case's
+// outcome: a plain value is a success, and an object with "ok": false is a failure.
 func (c *compare) outcome(id string, got locales.LocaleData, err error) {
 	c.t.Helper()
-	expected := c.get(id)
-	if failure, ok := expected.(map[string]any); ok && failure["ok"] == false {
-		if err == nil {
-			c.t.Fatalf("case %s: PHP fails with %v, the port gives %v", id, failure["error"], got)
-		}
-		if !errors.Is(err, locales.ErrUnknownLocale) {
-			c.t.Errorf("case %s: the port fails with %v, which is not ErrUnknownLocale", id, err)
-		}
-		// PHP's other failures here are warnings that Laravel turns into errors, which the port
-		// answers with its own error; the message is compared where PHP throws its own exception.
-		if failure["error"] == unknownLocale && err.Error() != failure["message"] {
-			c.t.Errorf("case %s: the port says %q, PHP says %q", id, err, failure["message"])
-		}
-		return
-	}
-	if err != nil {
-		c.t.Fatalf("case %s: PHP succeeds, the port fails with %v", id, err)
-	}
-	if object, ok := expected.(map[string]any); ok {
-		if value, has := object["value"]; has {
-			expected = value
-		}
-	}
-	fixtures.Equal(c.t, got, expected, id)
+	fixtures.Outcome(c.t, got, err, c.get(id), id)
 }
 
 // want fails the test unless exactly n cases were compared.

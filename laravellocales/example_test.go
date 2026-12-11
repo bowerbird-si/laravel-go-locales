@@ -1,0 +1,75 @@
+package laravellocales_test
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"slices"
+
+	"github.com/bowerbird-si/laravel-go-locales"
+	"github.com/bowerbird-si/laravel-go-locales/laravellocales"
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
+)
+
+// The quick start of the Laravel for Go adapter: the README shows this program, and CI runs it.
+// The language directory holds en.json and fr.json.
+func Example() {
+	app, err := laravel.New(laravel.Options{
+		Config: laraveltest.Config(),
+		Env:    config.NewEnv(map[string]string{"APP_LOCALE": "fr", "APP_FALLBACK_LOCALE": "de"}),
+		Packages: []laravel.Package{
+			laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
+				cfg.LangPath = "../testdata/lang"
+			}),
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer app.Close()
+
+	// PHP: Locales::available(), Locales::current(), Locales::fallback()
+	ctx := app.Context(context.Background())
+	fmt.Println(len(laravellocales.Available(ctx, false)), laravellocales.Current(ctx, false), laravellocales.Fallback(ctx, false))
+
+	// PHP: Locales::info('fr')
+	french, _ := laravellocales.Info(ctx, "fr")
+	fmt.Println(french.Native, french.Localized)
+
+	// PHP: Locales::set('en'). The context to pass on comes back.
+	ctx, switched, _ := laravellocales.Set(ctx, "en")
+	fmt.Println(switched, laravellocales.Current(ctx, false))
+	// Output:
+	// 129 fr de
+	// Français Français
+	// true en
+}
+
+// A language picker: every installed locale under its native name, with the alias to submit.
+func Example_languagePicker() {
+	app, err := laravel.New(laravel.Options{
+		Config: laraveltest.Config(),
+		Env:    config.NewEnv(nil),
+		Packages: []laravel.Package{
+			laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
+				cfg.LangPath = "../testdata/lang"
+				cfg.Aliases = locales.Aliases{{Canonical: "fr", Alias: "fr-FR"}}
+			}),
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer app.Close()
+	ctx := app.Context(context.Background())
+
+	installed, _ := laravellocales.Data(ctx).Installed(ctx)
+	for _, locale := range slices.Backward(installed) {
+		fmt.Println(locale.Alias, locale.Native)
+	}
+	// Output:
+	// fr-FR Français
+	// en English
+}

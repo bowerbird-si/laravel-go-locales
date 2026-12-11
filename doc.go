@@ -19,7 +19,7 @@
 //
 //	// One locale with its native name and its name in a display locale.
 //	names := locales.NewLocaleNames(nil)
-//	japanese, _ := names.One("ja", "nl")
+//	japanese, _ := names.One("nl", "ja")
 //	fmt.Println(japanese.Native, japanese.Localized)
 //
 //	// The service of an application: Dutch with an English fallback, no translations installed.

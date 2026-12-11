@@ -1,0 +1,313 @@
+package laravellocales_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/bowerbird-si/laravel-go-locales"
+	"github.com/bowerbird-si/laravel-go-locales/laravellocales"
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+)
+
+// application is an application of the project in root, with en as its locale and as its fallback
+// locale, and the options applied to it.
+func application(t *testing.T, root string, options laravel.Options) *laraveltest.Client {
+	t.Helper()
+	if len(options.Packages) == 0 {
+		options.Packages = []laravel.Package{laravellocales.New()}
+	}
+	return laraveltest.New(t, options, laraveltest.Env(map[string]string{
+		"APP_BASE_PATH": root, "APP_LOCALE": "en", "APP_FALLBACK_LOCALE": "en",
+	}))
+}
+
+// The provider reads the environment and registers the service on the application's paths.
+func TestProviderRegistersTheService(t *testing.T) {
+	client, root := project(t, scenarios[0])
+	ctx := client.Context()
+	service := laravellocales.From(ctx)
+	if got := len(service.Available(ctx, false)); got != 129 {
+		t.Errorf("Available lists %d locales, want 129", got)
+	}
+	if got := laravellocales.Current(ctx, true); got != "fr" {
+		t.Errorf("Current gives %q, want fr from APP_LOCALE", got)
+	}
+	if got := laravellocales.Fallback(ctx, true); got != "de" {
+		t.Errorf("Fallback gives %q, want de from APP_FALLBACK_LOCALE", got)
+	}
+	if aliases := service.Aliases(); len(aliases) != 0 {
+		t.Errorf("the service has the aliases %v, want none", aliases)
+	}
+	if app := service.Application(); app.LangPath != filepath.Join(root, "lang") || app.ProjectRoot != root {
+		t.Errorf("the service reads %q in %q, want lang in the application's base path", app.LangPath, app.ProjectRoot)
+	}
+	if !laravellocales.IsInstalled(ctx, "nl") {
+		t.Error("nl isn't installed, but lang/vendor/acme/nl.json is in the project")
+	}
+	if got := laravellocales.Current(client.Context(), false); got != "fr" {
+		t.Errorf("Current gives %q on a second context, want fr", got)
+	}
+}
+
+// The provider takes the aliases from the configuration, and code can set them.
+func TestAliasesComeFromTheConfiguration(t *testing.T) {
+	// The `aliases` scenario, with its aliases in the configuration.
+	client, _ := project(t, scenarios[1])
+	ctx := client.Context()
+	available := laravellocales.Available(ctx, true)
+	if !slices.Contains(available, "de-CH") || slices.Contains(available, "de_CH") {
+		t.Errorf("Available gives %q, want de-CH for de_CH", available)
+	}
+	if got, ok := laravellocales.ToAlias(ctx, "de_CH"); !ok || got != "de-CH" {
+		t.Errorf("ToAlias of de_CH gives %q, %v", got, ok)
+	}
+	if got, ok := laravellocales.FromAlias(ctx, "de-CH"); !ok || got != "de_CH" {
+		t.Errorf("FromAlias of de-CH gives %q, %v", got, ok)
+	}
+	if !laravellocales.IsAvailable(ctx, "de-CH") {
+		t.Error("de-CH isn't available as the alias of de_CH")
+	}
+	if got, err := laravellocales.Info(ctx, "de-CH"); err != nil || got.Code != "de_CH" || got.Alias != "de-CH" {
+		t.Errorf("Info of de-CH gives %v, %v", got, err)
+	}
+
+	// An application sets its aliases in code, here on the `installed` project.
+	root := t.TempDir()
+	makeEntries(t, filepath.Join(root, "lang"), scenarios[0].entries)
+	client = laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
+			cfg.Aliases = locales.Aliases{{Canonical: "en", Alias: "en-US"}}
+		})},
+	}, laraveltest.Env(map[string]string{"APP_BASE_PATH": root, "APP_LOCALE": "fr", "APP_FALLBACK_LOCALE": "de"}))
+	ctx = client.Context()
+	if got := laravellocales.Current(ctx, true); got != "fr" {
+		t.Errorf("Current gives %q, want fr", got)
+	}
+	if got, ok := laravellocales.ToAlias(ctx, "en"); !ok || got != "en-US" {
+		t.Errorf("ToAlias of en gives %q, %v", got, ok)
+	}
+	if got, ok := laravellocales.FromAlias(ctx, "en-US"); !ok || got != "en" {
+		t.Errorf("FromAlias of en-US gives %q, %v", got, ok)
+	}
+	if installed := laravellocales.Installed(ctx, true); !slices.Contains(installed, "en-US") {
+		t.Errorf("Installed gives %q, want en-US", installed)
+	}
+	if available = laravellocales.Available(ctx, true); !slices.Contains(available, "en-US") || slices.Contains(available, "en") {
+		t.Errorf("Available gives %q, want en-US for en", available)
+	}
+}
+
+// PHP's lang_path() is resources/lang when that directory exists, and lang in the base path
+// otherwise; a directory set in code is read wherever it is.
+func TestTheLanguageDirectoryDefaultsLikePHP(t *testing.T) {
+	both := t.TempDir()
+	makeEntries(t, filepath.Join(both, "resources", "lang"), []string{"file:nl.json"})
+	makeEntries(t, filepath.Join(both, "lang"), []string{"file:sv.json"})
+	ctx := application(t, both, laravel.Options{}).Context()
+	if got := laravellocales.From(ctx).Application().LangPath; got != filepath.Join(both, "resources", "lang") {
+		t.Errorf("the language directory is %q, want resources/lang", got)
+	}
+	// nl comes from resources/lang; sv sits in the other directory, which PHP doesn't read either.
+	if got, want := laravellocales.Installed(ctx, false), []string{"en", "nl"}; !slices.Equal(got, want) {
+		t.Errorf("Installed gives %q, want %q", got, want)
+	}
+
+	only := t.TempDir()
+	makeEntries(t, filepath.Join(only, "lang"), []string{"file:sv.json"})
+	ctx = application(t, only, laravel.Options{}).Context()
+	if got := laravellocales.From(ctx).Application().LangPath; got != filepath.Join(only, "lang") {
+		t.Errorf("the language directory is %q, want lang", got)
+	}
+	if got, want := laravellocales.Installed(ctx, false), []string{"en", "sv"}; !slices.Equal(got, want) {
+		t.Errorf("Installed gives %q, want %q", got, want)
+	}
+
+	elsewhere := t.TempDir()
+	makeEntries(t, filepath.Join(elsewhere, "lang"), []string{"file:nl.json"})
+	ctx = application(t, only, laravel.Options{
+		Packages: []laravel.Package{laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
+			cfg.LangPath = filepath.Join(elsewhere, "lang")
+		})},
+	}).Context()
+	if got, want := laravellocales.Installed(ctx, false), []string{"en", "nl"}; !slices.Equal(got, want) {
+		t.Errorf("Installed gives %q, want %q from the configured directory", got, want)
+	}
+}
+
+// PHP throws a SourcePathException for an entry of the language directory that leads out of the
+// project; the port leaves the entry out, so nothing outside the base path is read.
+func TestALinkOutOfTheProjectIsLeftOut(t *testing.T) {
+	client, root := project(t, scenarios[0])
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "ja.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "lang", "vendor", "linked")); err != nil {
+		t.Skipf("links aren't available: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "ja.json"), filepath.Join(root, "lang", "ko.json")); err != nil {
+		t.Fatal(err)
+	}
+	installed := laravellocales.Installed(client.Context(), false)
+	if !slices.Contains(installed, "nl") {
+		t.Errorf("the package inside the project doesn't count: %q", installed)
+	}
+	if slices.Contains(installed, "ja") || slices.Contains(installed, "ko") {
+		t.Errorf("a link out of the project counts: %q", installed)
+	}
+}
+
+// Set changes the locale of the context it is given, the listeners hear of it with the new
+// locale, and the next context starts with APP_LOCALE again.
+func TestSetChangesTheLocaleOfTheContext(t *testing.T) {
+	var mu sync.Mutex
+	var events []laravellocales.LocaleUpdated
+	var heard []string
+	client, _ := project(t, scenarios[0], laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Listeners = []laravel.Listener{laravel.Listen(func(ctx context.Context, event laravellocales.LocaleUpdated) error {
+			mu.Lock()
+			defer mu.Unlock()
+			events = append(events, event)
+			heard = append(heard, laravellocales.Current(ctx, true))
+			return nil
+		})}
+	}))
+
+	request := client.Context()
+	next, switched, err := laravellocales.Set(request, "en")
+	if !switched || err != nil {
+		t.Fatalf("Set of en switched %v with %v", switched, err)
+	}
+	if got := laravellocales.Current(next, false); got != "en" {
+		t.Errorf("Current gives %q on the context Set returned, want en", got)
+	}
+	if got := laravellocales.Current(request, false); got != "fr" {
+		t.Errorf("Current gives %q on the context Set was given, want fr", got)
+	}
+	if got := laravellocales.Current(client.Context(), false); got != "fr" {
+		t.Errorf("the next context starts with %q, want fr from APP_LOCALE", got)
+	}
+	want := []laravellocales.LocaleUpdated{{Locale: "en", PreviousLocale: "fr"}}
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Equal(events, want) || !slices.Equal(heard, []string{"en"}) {
+		t.Errorf("the listeners heard %v and read %q, want %v and en", events, heard, want)
+	}
+}
+
+// PHP dispatches LocaleUpdated also when the locale is set to the one it already was, and
+// nothing happens for a locale that isn't installed.
+func TestSetOfTheCurrentLocaleAndOfAnUninstalledOne(t *testing.T) {
+	var mu sync.Mutex
+	var events []laravellocales.LocaleUpdated
+	client, _ := project(t, scenarios[0], laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Listeners = []laravel.Listener{laravel.Listen(func(_ context.Context, event laravellocales.LocaleUpdated) error {
+			mu.Lock()
+			defer mu.Unlock()
+			events = append(events, event)
+			return nil
+		})}
+	}))
+	ctx := client.Context()
+	if _, switched, err := laravellocales.Set(ctx, "fr"); !switched || err != nil {
+		t.Fatalf("Set of the current locale switched %v with %v", switched, err)
+	}
+	if _, switched, err := laravellocales.Set(ctx, "xx"); switched || err != nil {
+		t.Errorf("Set of a locale without translations switched %v with %v", switched, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []laravellocales.LocaleUpdated{{Locale: "fr", PreviousLocale: "fr"}}; !slices.Equal(events, want) {
+		t.Errorf("the listener heard %v, want %v", events, want)
+	}
+}
+
+// An alias is accepted by Set, and the locale is set by its canonical code.
+func TestSetTakesAnAlias(t *testing.T) {
+	client, _ := project(t, scenarios[1])
+	next, switched, err := laravellocales.Set(client.Context(), "pt-br")
+	if !switched || err != nil {
+		t.Fatalf("Set of pt-br switched %v with %v", switched, err)
+	}
+	if got := laravellocales.Current(next, false); got != "pt_BR" {
+		t.Errorf("Current gives %q, want the canonical pt_BR", got)
+	}
+	if got := laravellocales.Current(next, true); got != "pt-br" {
+		t.Errorf("Current by alias gives %q, want pt-br", got)
+	}
+}
+
+// A listener that fails doesn't undo the locale: its error comes back from Set.
+func TestAFailingListenerIsReported(t *testing.T) {
+	boom := errors.New("the listener failed")
+	client, _ := project(t, scenarios[0], laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Listeners = []laravel.Listener{laravel.Listen(func(context.Context, laravellocales.LocaleUpdated) error {
+			return boom
+		})}
+	}))
+	next, switched, err := laravellocales.Set(client.Context(), "en")
+	if !switched || !errors.Is(err, boom) {
+		t.Errorf("Set switched %v with %v, want the listener's error", switched, err)
+	}
+	if got := laravellocales.Current(next, false); got != "en" {
+		t.Errorf("Current gives %q, want en: the locale was set before the listener failed", got)
+	}
+}
+
+// fromSession is a middleware that sets the request's locale from the visitor's choice in the
+// session.
+type fromSession struct{}
+
+func (fromSession) Handle(r *web.Request, next web.Next) *web.Response {
+	locale, ok := r.Session().Value[string]("settings.locale")
+	if !ok {
+		return next(r)
+	}
+	ctx, _, err := laravellocales.Set(r, locale)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return next(r.WithContext(ctx))
+}
+
+// A request's locale comes from APP_LOCALE and from the middleware that sets it, and the next
+// request starts over.
+func TestAMiddlewareSetsTheLocaleOfItsRequest(t *testing.T) {
+	root := t.TempDir()
+	makeEntries(t, filepath.Join(root, "lang"), []string{"file:de.json"})
+	routes := laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
+		route.Get("/locale", func(r *web.Request) *web.Response {
+			return web.Text(laravellocales.Current(r, true))
+		}).Middleware(fromSession{})
+	}}
+	client := application(t, root, laravel.Options{Routes: routes})
+
+	client.Get("/locale").AssertOK().AssertSee("en")
+	client.WithSession(map[string]any{"settings.locale": "de"}).Get("/locale").AssertOK().AssertSee("de")
+	// A locale without translations isn't installed, so the middleware changes nothing.
+	client.WithSession(map[string]any{"settings.locale": "xx"}).Get("/locale").AssertOK().AssertSee("en")
+	client.Get("/locale").AssertOK().AssertSee("en")
+}
+
+// The helpers read the service from the application's context: outside it they panic, as every
+// helper of the framework does.
+func TestTheHelpersNeedTheApplication(t *testing.T) {
+	defer func() {
+		r := recover()
+		if r == nil || !strings.Contains(fmt.Sprint(r), "doesn't carry") {
+			t.Errorf("Current outside the application gives %v, want a panic that says the context doesn't carry the application", r)
+		}
+	}()
+	laravellocales.Current(context.Background(), true)
+}

@@ -5,6 +5,7 @@ package fixtures
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/bowerbird-si/laravel-go-locales"
 )
 
 // Set holds the cases of the fixtures by id: what PHP answered for one call.
@@ -154,6 +157,38 @@ func Equal(t testing.TB, got, php any, id string) {
 	if !reflect.DeepEqual(got, php) {
 		t.Errorf("case %s: the port gives %s, PHP gives %s", id, Show(got), Show(php))
 	}
+}
+
+// UnknownLocale is PHP's exception class in a failed outcome.
+const UnknownLocale = `LaravelLang\Exceptions\UnknownLocaleException`
+
+// Outcome compares a locale with its names, or the error that replaced it, with a PHP outcome:
+// a plain value is a success, and an object with "ok": false is a failure.
+func Outcome(t testing.TB, got locales.LocaleData, err error, expected any, id string) {
+	t.Helper()
+	if failure, ok := expected.(map[string]any); ok && failure["ok"] == false {
+		if err == nil {
+			t.Fatalf("case %s: PHP fails with %v, the port gives %v", id, failure["error"], got)
+		}
+		if !errors.Is(err, locales.ErrUnknownLocale) {
+			t.Errorf("case %s: the port fails with %v, which is not ErrUnknownLocale", id, err)
+		}
+		// PHP's other failures here are warnings that Laravel turns into errors, which the port
+		// answers with its own error; the message is compared where PHP throws its own exception.
+		if failure["error"] == UnknownLocale && err.Error() != failure["message"] {
+			t.Errorf("case %s: the port says %q, PHP says %q", id, err, failure["message"])
+		}
+		return
+	}
+	if err != nil {
+		t.Fatalf("case %s: PHP succeeds, the port fails with %v", id, err)
+	}
+	if object, ok := expected.(map[string]any); ok {
+		if value, has := object["value"]; has {
+			expected = value
+		}
+	}
+	Equal(t, got, expected, id)
 }
 
 // Object returns v as a JSON object.
