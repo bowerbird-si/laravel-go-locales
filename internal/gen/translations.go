@@ -80,6 +80,9 @@ func generateTranslations(statusDir, attrDir, libraryDir string, enum [][2]strin
 	if err != nil {
 		return nil, err
 	}
+	// PHP's LaravelLang\Filesystem::storeArray sorts published files with ksort().
+	slices.SortFunc(statusKeys, func(a, b [2]string) int { return strings.Compare(a[0], b[0]) })
+	slices.Sort(phrases)
 	attrBytes, err := attributes.read(attributePHP)
 	if err != nil {
 		return nil, err
@@ -88,6 +91,7 @@ func generateTranslations(statusDir, attrDir, libraryDir string, enum [][2]strin
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", attributePHP, err)
 	}
+	slices.SortFunc(attrPairs, func(a, b [2]string) int { return strings.Compare(a[0], b[0]) })
 
 	statusBundle := statusTranslations{statusKeys, phrases, make(map[string][]string, len(enum))}
 	attrBundle := attributeTranslations{codesOf(attrPairs), make(map[string][]string, len(enum))}
@@ -116,13 +120,13 @@ func generateTranslations(statusDir, attrDir, libraryDir string, enum [][2]strin
 	}
 
 	statusOut, err := translationOutputs(statusBundle, statusBundlePath,
-		"one gzip-compressed JSON object: status key/English phrase pairs and JSON message keys in source order, then translations by locale in message-key order",
+		"one gzip-compressed JSON object: status key/English phrase pairs and JSON message keys in published ksort() order, then translations by locale in message-key order",
 		len(codes), len(statusKeys), len(phrases), statuses, library)
 	if err != nil {
 		return nil, err
 	}
 	attrOut, err := translationOutputs(attrBundle, attrBundlePath,
-		"one gzip-compressed JSON object: attribute keys in source order and translations by locale in key order",
+		"one gzip-compressed JSON object: attribute keys in published ksort() order and translations by locale in key order",
 		len(codes), len(attrPairs), 0, attributes, library)
 	if err != nil {
 		return nil, err

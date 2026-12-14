@@ -133,8 +133,8 @@ func TestMain(m *testing.M) {
 	case extra > 0:
 		fmt.Fprintf(os.Stderr, "%d compared cases aren't in the fixtures\n", extra)
 		code = 1
-	case len(set) != 4573:
-		fmt.Fprintf(os.Stderr, "the fixtures hold %d cases, want 4,573\n", len(set))
+	case len(set) != 4582:
+		fmt.Fprintf(os.Stderr, "the fixtures hold %d cases, want 4,582\n", len(set))
 		code = 1
 	}
 	os.Exit(code)
@@ -165,8 +165,8 @@ func TestConformanceManifest(t *testing.T) {
 	if float64(len(set)) != manifest["cases"] {
 		t.Errorf("the fixtures hold %d cases by id; manifest.json says %v", len(set), manifest["cases"])
 	}
-	if manifest["cases"] != float64(4573) {
-		t.Errorf("manifest.json counts %v cases; want 4,573", manifest["cases"])
+	if manifest["cases"] != float64(4582) {
+		t.Errorf("manifest.json counts %v cases; want 4,582", manifest["cases"])
 	}
 }
 
@@ -644,16 +644,16 @@ func TestConformanceHTTPStatuses(t *testing.T) {
 		c.equal(tc.id, got)
 	}
 
-	// Fallbacks to en for unknown, empty, null, "0" and path-like locales.
+	// Fallbacks to en for unknown, empty, null, "0" and path-like locales in an en/en app.
 	for _, tc := range []struct {
 		id     string
 		locale string
 	}{
-		{"http-statuses:fallback:unknown:404", "qwerty"},
-		{"http-statuses:fallback:empty:404", ""},
-		{"http-statuses:fallback:null:404", ""},
-		{"http-statuses:fallback:zero:404", "0"},
-		{"http-statuses:fallback:path:404", "../en"},
+		{"http-statuses:translator:unknown:404", "qwerty"},
+		{"http-statuses:translator:empty:404", ""},
+		{"http-statuses:translator:null:404", ""},
+		{"http-statuses:translator:zero:404", "0"},
+		{"http-statuses:translator:path:404", "../en"},
 	} {
 		got, ok := httpstatuses.Code(tc.locale, 404)
 		if !ok {
@@ -663,22 +663,56 @@ func TestConformanceHTTPStatuses(t *testing.T) {
 	}
 	gotFallbackMsg, ok := httpstatuses.Message("qwerty", "Not Found")
 	if !ok {
-		t.Error("http-statuses:fallback:unknown:message:Not Found returned ok=false")
+		t.Error("http-statuses:translator:unknown:message:Not Found returned ok=false")
 	}
-	c.equal("http-statuses:fallback:unknown:message:Not Found", gotFallbackMsg)
+	c.equal("http-statuses:translator:unknown:message:Not Found", gotFallbackMsg)
 
-	// Missing status codes, keys, and phrases.
-	nullable := func(val string, ok bool) any {
-		if !ok {
-			return nil
+	// Missing keys: PHP's Translator::get() echoes the raw translation key; Go returns ("", false).
+	for _, tc := range []struct {
+		id     string
+		want   string
+		lookup func() (string, bool)
+	}{
+		{"http-statuses:translator:missing:en:999", "http-statuses.999", func() (string, bool) { return httpstatuses.Code("en", 999) }},
+		{"http-statuses:translator:missing:fr:not-a-code", "http-statuses.not-a-code", func() (string, bool) { return httpstatuses.Get("fr", "not-a-code") }},
+		{"http-statuses:translator:missing:fr:message:Not A Real Status", "Not A Real Status", func() (string, bool) { return httpstatuses.Message("fr", "Not A Real Status") }},
+	} {
+		if php := c.get(tc.id); php != tc.want {
+			t.Errorf("%s: PHP fixture gave %v, want %q", tc.id, php, tc.want)
 		}
-		return val
+		if got, ok := tc.lookup(); ok || got != "" {
+			t.Errorf("%s: Go lookup gave (%q, %t), want (\"\", false)", tc.id, got, ok)
+		}
 	}
-	c.equal("http-statuses:missing:en:999", nullable(httpstatuses.Code("en", 999)))
-	c.equal("http-statuses:missing:fr:not-a-code", nullable(httpstatuses.Get("fr", "not-a-code")))
-	c.equal("http-statuses:missing:fr:message:Not A Real Status", nullable(httpstatuses.Message("fr", "Not A Real Status")))
 
-	c.want(2*129 + 23)
+	// Non-en app (locale=fr, fallback_locale=de): PHP's Translator uses current locale for
+	// null/""/"0" and fallback_locale for unknown locales (while JSON returns the key phrase).
+	// Standalone httpstatuses always falls back to "en".
+	for _, tc := range []struct {
+		id      string
+		phpWant string
+		locale  string
+	}{
+		{"http-statuses:translator-fr-de:null:404", "Non trouvé", ""},
+		{"http-statuses:translator-fr-de:empty:404", "Non trouvé", ""},
+		{"http-statuses:translator-fr-de:zero:404", "Non trouvé", "0"},
+		{"http-statuses:translator-fr-de:unknown:404", "Nicht gefunden", "qwerty"},
+	} {
+		if php := c.get(tc.id); php != tc.phpWant {
+			t.Errorf("%s: PHP fixture gave %v, want %q", tc.id, php, tc.phpWant)
+		}
+		if got, ok := httpstatuses.Code(tc.locale, 404); !ok || got != "Not Found" {
+			t.Errorf("%s: standalone Code(%q, 404) = (%q, %t), want (\"Not Found\", true)", tc.id, tc.locale, got, ok)
+		}
+	}
+	if php := c.get("http-statuses:translator-fr-de:unknown:message:Not Found"); php != "Not Found" {
+		t.Errorf("http-statuses:translator-fr-de:unknown:message:Not Found: PHP fixture gave %v", php)
+	}
+	if got, ok := httpstatuses.Message("qwerty", "Not Found"); !ok || got != "Not Found" {
+		t.Errorf("standalone Message(qwerty, Not Found) = (%q, %t), want (\"Not Found\", true)", got, ok)
+	}
+
+	c.want(2*129 + 28)
 }
 
 // --- attributes 20.3.1 (via library 20.3.1) ---
@@ -710,11 +744,11 @@ func TestConformanceAttributes(t *testing.T) {
 		{"attributes:lookup:de:date_of_birth", "de", "date_of_birth"},
 		{"attributes:lookup:es:postal_code", "es", "postal_code"},
 		{"attributes:lookup:ja:address", "ja", "address"},
-		{"attributes:fallback:unknown:first_name", "qwerty", "first_name"},
-		{"attributes:fallback:empty:email", "", "email"},
-		{"attributes:fallback:null:password", "", "password"},
-		{"attributes:fallback:zero:email", "0", "email"},
-		{"attributes:fallback:path:email", "../en", "email"},
+		{"attributes:translator:unknown:first_name", "qwerty", "first_name"},
+		{"attributes:translator:empty:email", "", "email"},
+		{"attributes:translator:null:password", "", "password"},
+		{"attributes:translator:zero:email", "0", "email"},
+		{"attributes:translator:path:email", "../en", "email"},
 	} {
 		got, ok := attributes.Get(tc.locale, tc.key)
 		if !ok {
@@ -723,14 +757,44 @@ func TestConformanceAttributes(t *testing.T) {
 		c.equal(tc.id, got)
 	}
 
-	nullable := func(val string, ok bool) any {
-		if !ok {
-			return nil
+	// Missing keys: PHP's Translator::get() echoes 'validation.attributes.<key>'; Go returns ("", false).
+	for _, tc := range []struct {
+		id     string
+		locale string
+		key    string
+	}{
+		{"attributes:translator:missing:en:nonexistent_field", "en", "nonexistent_field"},
+		{"attributes:translator:missing:fr:nonexistent_field", "fr", "nonexistent_field"},
+	} {
+		wantPHP := "validation.attributes." + tc.key
+		if php := c.get(tc.id); php != wantPHP {
+			t.Errorf("%s: PHP fixture gave %v, want %q", tc.id, php, wantPHP)
 		}
-		return val
+		if got, ok := attributes.Get(tc.locale, tc.key); ok || got != "" {
+			t.Errorf("%s: Get(%q, %q) = (%q, %t), want (\"\", false)", tc.id, tc.locale, tc.key, got, ok)
+		}
 	}
-	c.equal("attributes:missing:en:nonexistent_field", nullable(attributes.Get("en", "nonexistent_field")))
-	c.equal("attributes:missing:fr:nonexistent_field", nullable(attributes.Get("fr", "nonexistent_field")))
 
-	c.want(129 + 16)
+	// Non-en app (locale=fr, fallback_locale=de): standalone attributes always falls back to "en".
+	for _, tc := range []struct {
+		id      string
+		phpWant string
+		locale  string
+		key     string
+		goWant  string
+	}{
+		{"attributes:translator-fr-de:null:first_name", "prénom", "", "first_name", "first name"},
+		{"attributes:translator-fr-de:empty:email", "e-mail", "", "email", "email"},
+		{"attributes:translator-fr-de:zero:email", "e-mail", "0", "email", "email"},
+		{"attributes:translator-fr-de:unknown:first_name", "Vorname", "qwerty", "first_name", "first name"},
+	} {
+		if php := c.get(tc.id); php != tc.phpWant {
+			t.Errorf("%s: PHP fixture gave %v, want %q", tc.id, php, tc.phpWant)
+		}
+		if got, ok := attributes.Get(tc.locale, tc.key); !ok || got != tc.goWant {
+			t.Errorf("%s: standalone Get(%q, %q) = (%q, %t), want (%q, true)", tc.id, tc.locale, tc.key, got, ok, tc.goWant)
+		}
+	}
+
+	c.want(129 + 20)
 }

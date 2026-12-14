@@ -1,6 +1,6 @@
 {
     "generator": "internal/gen",
-    "format": "one gzip-compressed JSON object: attribute keys in source order and translations by locale in key order",
+    "format": "one gzip-compressed JSON object: attribute keys in published ksort() order and translations by locale in key order",
     "sources": [
         {
             "package": "laravel-lang/attributes",

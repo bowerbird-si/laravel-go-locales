@@ -23,8 +23,8 @@ alongside `locales` and `laravellocales`.
    `source/http-statuses.json`, and `laravel-lang/publisher` translates both through the same
    `locales/<locale>/default.json` lookup (`$library[$english] ?? $english`). The bundle stores
    the 78 `(key, englishPhrase)` pairs, the 76 ordered `message_keys`, and one 76-element slice per
-   locale, keeping `httpstatuses.Get`/`Code` and `httpstatuses.Message` consistent while halving
-   bundle size.
+   locale, keeping `httpstatuses.Get`/`Code` and `httpstatuses.Message` consistent while storing
+   each translated phrase once per locale.
 
 3. **Explicit fallback to English (`en`).**
    An empty or unknown locale falls back to `DefaultLocale` (`"en"`). An unknown key or status code

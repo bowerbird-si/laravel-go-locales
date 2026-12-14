@@ -33,8 +33,8 @@ func HasLocale(locale string) bool {
 	return ok
 }
 
-// Keys returns a fresh list of keys from PHP's http-statuses.php in source
-// order, beginning with "unknownError" and "0".
+// Keys returns a fresh list of keys from PHP's published http-statuses.php in
+// ksort() order ("0", "100", ..., "599", "unknownError").
 func Keys() []string {
 	t := tables()
 	keys := make([]string, len(t.Keys))
@@ -44,8 +44,8 @@ func Keys() []string {
 	return keys
 }
 
-// MessageKeys returns a fresh list of the English keys from PHP's
-// http-statuses.json in source order, including "Not Found".
+// MessageKeys returns a fresh list of the English keys from PHP's published
+// {locale}.json in ksort() order, including "Not Found".
 func MessageKeys() []string {
 	return slices.Clone(tables().MessageKeys)
 }
@@ -95,8 +95,8 @@ func Message(locale, phrase string) (string, bool) {
 	return t.rows(locale)[i], true
 }
 
-// All returns a fresh list of messages in PHP's http-statuses.php order, like
-// __('http-statuses', locale: 'fr'). An empty or unknown locale uses English.
+// All returns a fresh list of messages in PHP's published http-statuses.php
+// ksort() order. An empty or unknown locale uses English.
 func All(locale string) []Entry {
 	t := tables()
 	rows := t.rows(locale)
@@ -107,8 +107,8 @@ func All(locale string) []Entry {
 	return entries
 }
 
-// Messages returns a fresh list of messages in PHP's http-statuses.json order,
-// beginning with "A Timeout Occurred". An empty or unknown locale uses English.
+// Messages returns a fresh list of messages in PHP's published {locale}.json
+// ksort() order, beginning with "A Timeout Occurred". An empty or unknown locale uses English.
 func Messages(locale string) []Entry {
 	t := tables()
 	rows := t.rows(locale)

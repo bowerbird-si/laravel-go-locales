@@ -33,10 +33,10 @@ In French, `notFound` is `"Non trouvé"`, `unknown` is `"Erreur inconnue"`, and 
 | `httpstatuses.CodeOrUnknown(locale, status)` | Translated message for `status`, or the locale's `"unknownError"` text when `status` is unknown. |
 | `httpstatuses.Get(locale, key)` | Translated message for a `http-statuses.php` key (`"404"`, `"0"`, `"unknownError"`), or `("", false)` if unknown. |
 | `httpstatuses.Message(locale, phrase)` | Translated message for a `http-statuses.json` English phrase (`"Not Found"`), or `("", false)` if unknown. |
-| `httpstatuses.All(locale)` | All 78 `Entry{Key, Value}` items in PHP's `http-statuses.php` order. |
-| `httpstatuses.Messages(locale)` | All 76 `Entry{Key, Value}` items in PHP's `http-statuses.json` order. |
+| `httpstatuses.All(locale)` | All 78 `Entry{Key, Value}` items in PHP's published `http-statuses.php` `ksort()` order (`"0"`, `"100"` to `"599"`, `"unknownError"`). |
+| `httpstatuses.Messages(locale)` | All 76 `Entry{Key, Value}` items in PHP's published `{locale}.json` `ksort()` order. |
 | `httpstatuses.Locales()` / `HasLocale(locale)` | Sorted list of all 129 canonical locales, and exact case-sensitive membership test. |
-| `httpstatuses.Keys()` / `MessageKeys()` | All 78 status keys and 76 English phrases in PHP's source order. |
+| `httpstatuses.Keys()` / `MessageKeys()` | All 78 status keys and 76 English phrases in published `ksort()` order. |
 
 Every lookup resolves an empty or unknown locale to `httpstatuses.DefaultLocale` (`"en"`). `HasLocale`
 checks canonical codes strictly: `"pt_BR"` matches, `"pt-br"` does not.
@@ -92,9 +92,9 @@ phrase hook, so two manual steps apply when wiring these labels into framework r
 
    ```go
    func (f *SignupForm) Rules(r *web.Request) (validation.Rules, error) {
-   	return validation.For(f,
-   		rule.Field(&f.Email, rule.Required, rule.Email).Label(laravellocales.AttributeLabel(r, "email")),
-   	), nil
+       return validation.For(f,
+           rule.Field(&f.Email, rule.Required, rule.Email).Label(laravellocales.AttributeLabel(r, "email")),
+       ), nil
    }
    ```
 

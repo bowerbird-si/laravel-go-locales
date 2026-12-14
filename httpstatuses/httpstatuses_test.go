@@ -56,10 +56,10 @@ func TestStatusLists(t *testing.T) {
 		httpstatuses.HasLocale("pt-br") || httpstatuses.HasLocale("") {
 		t.Fatalf("unexpected locales: %v", locales)
 	}
-	if len(keys) != 78 || keys[0] != "unknownError" || keys[1] != "0" || keys[77] != "599" {
+	if len(keys) != 78 || !slices.IsSorted(keys) || keys[0] != "0" || keys[1] != "100" || keys[76] != "599" || keys[77] != "unknownError" {
 		t.Fatalf("unexpected status keys: %v", keys)
 	}
-	if len(messages) != 76 || messages[0] != "A Timeout Occurred" || messages[75] != "Web Server is Down" {
+	if len(messages) != 76 || !slices.IsSorted(messages) || messages[0] != "A Timeout Occurred" || messages[75] != "Web Server is Down" {
 		t.Fatalf("unexpected message keys: %v", messages)
 	}
 	for _, locale := range locales {

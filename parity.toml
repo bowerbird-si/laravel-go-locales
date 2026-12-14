@@ -25,8 +25,8 @@ url = "https://github.com/Laravel-Lang/locales"
 # The fixtures come from their owner, the Rust port of the same packages.
 # `scripts/kit parity sync` copies them into `path` and copies the owner's count here; the owner's
 # ability ids are shared.
-count = 4573
-source = "github.com/bowerbird-si/laravel-rust-locales@687b3d0c1075eabbdc72deef7d110a50d4dacf66:conformance/fixtures"
+count = 4582
+source = "github.com/bowerbird-si/laravel-rust-locales@55d5b58ad99ed6dea21e962eb51a325d876b381a:conformance/fixtures"
 path = "testdata/conformance"
 
 [parity]
@@ -570,7 +570,6 @@ tests = [
     "httpstatuses/httpstatuses_test.go::TestStatusLookups",
     "testdata/conformance/http_statuses.json#http-statuses:lookup:fr:404",
     "testdata/conformance/http_statuses.json#http-statuses:lookup:fr:unknownError",
-    "testdata/conformance/http_statuses.json#http-statuses:missing:fr:not-a-code",
 ]
 core = true
 
@@ -583,7 +582,6 @@ tests = [
     "laravellocales/laravel_test.go::TestDataHelpersUseTheCanonicalLocaleAndApplicationFallback",
     "testdata/conformance/http_statuses.json#http-statuses:lookup:en:200",
     "testdata/conformance/http_statuses.json#http-statuses:lookup:de:418",
-    "testdata/conformance/http_statuses.json#http-statuses:missing:en:999",
 ]
 core = true
 
@@ -608,13 +606,12 @@ tests = [
     "laravellocales/laravel_test.go::TestDataHelpersUseTheCanonicalLocaleAndApplicationFallback",
     "testdata/conformance/http_statuses.json#http-statuses:message:fr:Not Found",
     "testdata/conformance/http_statuses.json#http-statuses:message:de:I'm a teapot",
-    "testdata/conformance/http_statuses.json#http-statuses:missing:fr:message:Not A Real Status",
 ]
 core = true
 
 [[ability]]
 id = "http-statuses.all"
-upstream = "Published {locale}/http-statuses.php and {locale}.json tables for all 129 locales"
+upstream = "Published {locale}/http-statuses.php and {locale}.json tables for all 129 locales, in published ksort() order"
 status = "covered"
 tests = [
     "conformance_test.go::TestConformanceHTTPStatuses",
@@ -624,18 +621,36 @@ tests = [
 
 [[ability]]
 id = "http-statuses.fallback"
-upstream = "Translator fallback to en for empty, unknown or non-canonical locales"
-status = "covered"
+upstream = "Translator::get() locale fallback: uses current locale for null/''/'0' and configured fallback_locale for unknown locales (JSON returns the key phrase)"
+status = "diverged"
+reason = "Laravel's Translator uses the application's current locale for null, '' and '0' and its configured fallback_locale for unknown locales. Standalone httpstatuses functions have no application state and always fall back to en; laravellocales helpers resolve the application's current and fallback locales."
 tests = [
     "conformance_test.go::TestConformanceHTTPStatuses",
     "httpstatuses/httpstatuses_test.go::TestStatusLookups",
-    "testdata/conformance/http_statuses.json#http-statuses:fallback:unknown:404",
-    "testdata/conformance/http_statuses.json#http-statuses:fallback:empty:404",
-    "testdata/conformance/http_statuses.json#http-statuses:fallback:null:404",
-    "testdata/conformance/http_statuses.json#http-statuses:fallback:path:404",
-    "testdata/conformance/http_statuses.json#http-statuses:fallback:unknown:message:Not Found",
+    "laravellocales/laravel_test.go::TestDataHelpersUseTheCanonicalLocaleAndApplicationFallback",
+    "testdata/conformance/http_statuses.json#http-statuses:translator:unknown:404",
+    "testdata/conformance/http_statuses.json#http-statuses:translator:empty:404",
+    "testdata/conformance/http_statuses.json#http-statuses:translator:null:404",
+    "testdata/conformance/http_statuses.json#http-statuses:translator:zero:404",
+    "testdata/conformance/http_statuses.json#http-statuses:translator:path:404",
+    "testdata/conformance/http_statuses.json#http-statuses:translator-fr-de:null:404",
+    "testdata/conformance/http_statuses.json#http-statuses:translator-fr-de:unknown:404",
+    "testdata/conformance/http_statuses.json#http-statuses:translator-fr-de:unknown:message:Not Found",
 ]
 core = true
+
+[[ability]]
+id = "http-statuses.missing-key"
+upstream = "Translator::get() for a missing status key or JSON phrase echoes the raw translation key"
+status = "diverged"
+reason = "Laravel's Translator::get() returns the unfound key ('http-statuses.999', 'Not A Real Status') as a string. Go's httpstatuses lookup functions return (\"\", false) for an unknown key or phrase; CodeOrUnknown returns the locale's unknownError text."
+tests = [
+    "conformance_test.go::TestConformanceHTTPStatuses",
+    "httpstatuses/httpstatuses_test.go::TestStatusLookups",
+    "testdata/conformance/http_statuses.json#http-statuses:translator:missing:en:999",
+    "testdata/conformance/http_statuses.json#http-statuses:translator:missing:fr:not-a-code",
+    "testdata/conformance/http_statuses.json#http-statuses:translator:missing:fr:message:Not A Real Status",
+]
 
 [[ability]]
 id = "http-statuses.service"
@@ -668,13 +683,12 @@ tests = [
     "attributes/attributes_test.go::TestAttributeLookups",
     "testdata/conformance/attributes.json#attributes:lookup:fr:first_name",
     "testdata/conformance/attributes.json#attributes:lookup:de:date_of_birth",
-    "testdata/conformance/attributes.json#attributes:missing:fr:nonexistent_field",
 ]
 core = true
 
 [[ability]]
 id = "attributes.all"
-upstream = "Published {locale}/validation.php attributes table for all 129 locales"
+upstream = "Published {locale}/validation.php attributes table for all 129 locales, in published ksort() order"
 status = "covered"
 tests = [
     "conformance_test.go::TestConformanceAttributes",
@@ -683,17 +697,34 @@ tests = [
 
 [[ability]]
 id = "attributes.fallback"
-upstream = "Translator fallback to en for empty, unknown or non-canonical locales"
-status = "covered"
+upstream = "Translator::get() locale fallback: uses current locale for null/''/'0' and configured fallback_locale for unknown locales"
+status = "diverged"
+reason = "Laravel's Translator uses the application's current locale for null, '' and '0' and its configured fallback_locale for unknown locales. Standalone attributes functions have no application state and always fall back to en; laravellocales helpers resolve the application's current and fallback locales."
 tests = [
     "conformance_test.go::TestConformanceAttributes",
     "attributes/attributes_test.go::TestAttributeLookups",
-    "testdata/conformance/attributes.json#attributes:fallback:unknown:first_name",
-    "testdata/conformance/attributes.json#attributes:fallback:empty:email",
-    "testdata/conformance/attributes.json#attributes:fallback:null:password",
-    "testdata/conformance/attributes.json#attributes:fallback:path:email",
+    "laravellocales/laravel_test.go::TestDataHelpersUseTheCanonicalLocaleAndApplicationFallback",
+    "testdata/conformance/attributes.json#attributes:translator:unknown:first_name",
+    "testdata/conformance/attributes.json#attributes:translator:empty:email",
+    "testdata/conformance/attributes.json#attributes:translator:null:password",
+    "testdata/conformance/attributes.json#attributes:translator:zero:email",
+    "testdata/conformance/attributes.json#attributes:translator:path:email",
+    "testdata/conformance/attributes.json#attributes:translator-fr-de:null:first_name",
+    "testdata/conformance/attributes.json#attributes:translator-fr-de:unknown:first_name",
 ]
 core = true
+
+[[ability]]
+id = "attributes.missing-key"
+upstream = "Translator::get() for a missing validation.attributes key echoes the raw translation key"
+status = "diverged"
+reason = "Laravel's Translator::get() returns 'validation.attributes.<key>' when the attribute is absent. Go's attributes.Get returns (\"\", false), and laravellocales.AttributeLabel returns \"\" so go.laravel.com/validation keeps its default field label."
+tests = [
+    "conformance_test.go::TestConformanceAttributes",
+    "attributes/attributes_test.go::TestAttributeLookups",
+    "testdata/conformance/attributes.json#attributes:translator:missing:en:nonexistent_field",
+    "testdata/conformance/attributes.json#attributes:translator:missing:fr:nonexistent_field",
+]
 
 [[ability]]
 id = "attributes.validation-labels"

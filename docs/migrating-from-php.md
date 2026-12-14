@@ -124,8 +124,15 @@ Every difference is listed in the README. The ones that belong to one ability ar
   PHP's `sort()` defines; the port's lists keep the same values in the order of an insertion sort.
 - **No `lang:add` / `lang:update` publisher commands.** In PHP, `laravel-lang/http-statuses` and
   `laravel-lang/attributes` are published into `lang/<locale>/` files by `laravel-lang/publisher`.
-  Here the translated data is compiled into the `httpstatuses` and `attributes` packages, with
-  fallback to English (`en`) for unknown or empty locales.
+  Here the translated data is compiled in published `ksort()` order into the `httpstatuses` and
+  `attributes` packages.
+- **Standalone fallback is always English.** Laravel's `Translator::get()` uses the application's
+  current locale for `null`, `""` and `"0"` and `app.fallback_locale` for unknown locales. The
+  framework-free `httpstatuses` and `attributes` functions always fall back to `"en"`;
+  `laravellocales` helpers use the application's current and fallback locales.
+- **Missing keys return `("", false)`.** Laravel's `Translator::get()` echoes an unfound key such
+  as `"http-statuses.999"` or `"validation.attributes.nonexistent_field"`. Go returns `("", false)`
+  (or `"unknownError"` via `httpstatuses.CodeOrUnknown`, and `""` via `laravellocales.AttributeLabel`).
 - **Manual validation and HTML error wiring.** `go.laravel.com` v0.3.0 has no global validation
   attribute resolver and renders built-in English reason phrases on non-403 HTML error pages. Pass
   `laravellocales.AttributeLabel(r, key)` to `rule.Field(...).Label(...)`, and use

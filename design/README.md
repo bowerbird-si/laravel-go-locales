@@ -39,11 +39,11 @@ git -C /tmp/locale-list checkout --detach a8c832b7f5c0eadc649c075c25f84be811348a
 git -C /tmp/http-statuses checkout --detach db2dea20bca4f4d3038152f2df9d9b3ac3e6f0d1
 git -C /tmp/attributes checkout --detach b59f4b4d94ebaae6edff50f1e77300d9f298d2b0
 git -C /tmp/library checkout --detach 1181b800218b37985e338792c71405d5c741f4a6
-LOCALES_NATIVE_NAMES=/tmp/native-locale-names \
-LOCALES_LOCALE_LIST=/tmp/locale-list \
-LOCALES_HTTP_STATUSES=/tmp/http-statuses \
-LOCALES_ATTRIBUTES=/tmp/attributes \
-LOCALES_LIBRARY=/tmp/library \
+export LOCALES_NATIVE_NAMES=/tmp/native-locale-names
+export LOCALES_LOCALE_LIST=/tmp/locale-list
+export LOCALES_HTTP_STATUSES=/tmp/http-statuses
+export LOCALES_ATTRIBUTES=/tmp/attributes
+export LOCALES_LIBRARY=/tmp/library
 go run ./internal/gen
 go run ./internal/gen -check   # fails when the committed files aren't what gen would write
 ```

@@ -1,7 +1,7 @@
 # laravel-go-locales
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-locales/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-locales/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-locales) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-locales/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%204%2C573%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-locales/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-locales/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-locales) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-locales/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%204%2C582%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Go port of [`laravel-lang/locales`](https://github.com/Laravel-Lang/locales),
@@ -101,7 +101,7 @@ Follows [laravel-lang/locales](https://github.com/Laravel-Lang/locales) 20.3.1 (
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 58 | 52 | 6 | 0 | 4,573 | 2026-12-14 |
+| full | 60 | 50 | 10 | 0 | 4,582 | 2026-12-14 |
 
 Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-locales/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
@@ -173,12 +173,21 @@ One is a limit of PHP's own sort:
   from its own sort algorithm. The port's lists keep the same values, in the order of an insertion sort,
   which ends where a sort that demands a total order would fail.
 
-Two apply to HTTP status text and validation attribute labels:
+Four apply to HTTP status text and validation attribute labels:
 
-- **Compiled data instead of published files.** PHP publishes `http-statuses.php`, `http-statuses.json` and
+- **Compiled data instead of published files.** PHP publishes `http-statuses.php`, `{locale}.json` and
   `validation.php` (`attributes`) into `lang/<locale>/` via `laravel-lang/publisher`. The port compiles the
-  same data into the `httpstatuses` and `attributes` packages with English (`en`) fallback for unknown or
-  empty locales.
+  same data in published `ksort()` order into the `httpstatuses` and `attributes` packages.
+- **Standalone fallback is always English.** Laravel's `Translator::get()` uses the application's current
+  locale for `null`, `""` and `"0"`, and its configured `app.fallback_locale` for unknown locales (while
+  JSON lookups echo the key phrase). The framework-free `httpstatuses` and `attributes` functions carry no
+  application state and always fall back to `"en"`. Inside Laravel for Go, `laravellocales` resolves the
+  application's current and fallback locales through `Current(ctx, false)`.
+- **Missing keys return `("", false)`.** Laravel's `Translator::get()` echoes an unfound translation key
+  (such as `"http-statuses.999"`, `"Not A Real Status"` or `"validation.attributes.nonexistent_field"`).
+  Go's `httpstatuses.Get`/`Code`/`Message` and `attributes.Get` return `("", false)`;
+  `httpstatuses.CodeOrUnknown` returns the locale's `"unknownError"` message, and
+  `laravellocales.AttributeLabel` returns `""` so `go.laravel.com/validation` keeps its default field label.
 - **Manual wiring for validation labels and HTML error pages.** `go.laravel.com` v0.3.0 has no global
   validation attribute resolver hook and renders built-in English reason phrases on non-403 HTML error
   pages. Pass `laravellocales.AttributeLabel(r, key)` to `rule.Field(...).Label(...)`, and use
@@ -231,7 +240,7 @@ adds Laravel for Go. The framework-free packages are tested on 64-bit platforms 
 (`GOARCH=386`).
 
 <!-- kit:counts -->
-91 tests · 4,573 PHP fixtures (counted by `kit readme`)
+91 tests · 4,582 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

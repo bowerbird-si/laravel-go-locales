@@ -1,6 +1,6 @@
 {
     "generator": "internal/gen",
-    "format": "one gzip-compressed JSON object: status key/English phrase pairs and JSON message keys in source order, then translations by locale in message-key order",
+    "format": "one gzip-compressed JSON object: status key/English phrase pairs and JSON message keys in published ksort() order, then translations by locale in message-key order",
     "sources": [
         {
             "package": "laravel-lang/http-statuses",
@@ -154,8 +154,8 @@
     ],
     "bundle": {
         "path": "httpstatuses/data/http-statuses.json.gz",
-        "sha256": "e88742e7fdd0641418b9b63559b5d7586bfea8e711248f7a0fd846187294d653",
-        "text_sha256": "407e58abb4e61a328afe83d15aba5d58a754325feb77995cc83c751e8fdd2eb3",
+        "sha256": "01baa33faf1eef03bfd44da2920a99f20c9996ba3200917fc4dd403522ec2b00",
+        "text_sha256": "2d1e594bf01765e2b559fa7a53d40fdda4353ba1a8ce657321eaf8d39f7d25e2",
         "bytes": 308682,
         "locales": 129,
         "keys": 78,
