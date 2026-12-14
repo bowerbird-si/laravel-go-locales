@@ -6,12 +6,15 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Added
 
 - `httpstatuses` subpackage (standard library only): localized HTTP status messages from
   `laravel-lang/http-statuses` 20.3.1 and `laravel-lang/library` 20.3.1 across all 129 canonical
   locales, with lookups by status code (`Code`, `CodeOrUnknown`), status key (`Get`), English
-  phrase (`Message`), full published tables (`All`, `Messages`) and English (`en`) fallback.
+  phrase (`Message`), full published tables (`All`, `Messages`) in `ksort()` order and English
+  (`en`) fallback.
 - `attributes` subpackage (standard library only): localized validation attribute labels from
   `laravel-lang/attributes` 20.3.1 and `laravel-lang/library` 20.3.1 across all 129 canonical
   locales (`Get`, `All`, `Keys`, `Locales`, `HasLocale`) with English (`en`) fallback.
