@@ -26,7 +26,7 @@ url = "https://github.com/Laravel-Lang/locales"
 # `scripts/kit parity sync` copies them into `path` and copies the owner's count here; the owner's
 # ability ids are shared.
 count = 4582
-source = "github.com/bowerbird-si/laravel-rust-locales@55d5b58ad99ed6dea21e962eb51a325d876b381a:conformance/fixtures"
+source = "github.com/bowerbird-si/laravel-rust-locales@c87985eb753a90685870192eb633a78f3be24910:conformance/fixtures"
 path = "testdata/conformance"
 
 [parity]
@@ -623,7 +623,7 @@ tests = [
 id = "http-statuses.fallback"
 upstream = "Translator::get() locale fallback: uses current locale for null/''/'0' and configured fallback_locale for unknown locales (JSON returns the key phrase)"
 status = "diverged"
-reason = "Laravel's Translator uses the application's current locale for null, '' and '0' and its configured fallback_locale for unknown locales. Standalone httpstatuses functions have no application state and always fall back to en; laravellocales helpers resolve the application's current and fallback locales."
+reason = "Laravel's Translator uses the application's current locale for null, '' and '0' and its configured fallback_locale for unknown locales in PHP files, while JSON lookups return the English key phrase for an unknown locale. Standalone httpstatuses functions have no application state and always fall back to en; laravellocales helpers (including HTTPStatusMessage) resolve through the application's current and fallback locales."
 tests = [
     "conformance_test.go::TestConformanceHTTPStatuses",
     "httpstatuses/httpstatuses_test.go::TestStatusLookups",

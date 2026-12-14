@@ -175,9 +175,10 @@ One is a limit of PHP's own sort:
 
 Four apply to HTTP status text and validation attribute labels:
 
-- **Compiled data instead of published files.** PHP publishes `http-statuses.php`, `{locale}.json` and
-  `validation.php` (`attributes`) into `lang/<locale>/` via `laravel-lang/publisher`. The port compiles the
-  same data in published `ksort()` order into the `httpstatuses` and `attributes` packages.
+- **Compiled data instead of published files.** PHP publishes `lang/<locale>/http-statuses.php`,
+  `lang/<locale>.json` and `lang/<locale>/validation.php` (`attributes`) via `laravel-lang/publisher`. The
+  port compiles the same data in published `ksort()` order into the `httpstatuses` and `attributes`
+  packages.
 - **Standalone fallback is always English.** Laravel's `Translator::get()` uses the application's current
   locale for `null`, `""` and `"0"`, and its configured `app.fallback_locale` for unknown locales (while
   JSON lookups echo the key phrase). The framework-free `httpstatuses` and `attributes` functions carry no

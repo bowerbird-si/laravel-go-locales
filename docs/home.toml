@@ -1,6 +1,6 @@
 tagline = "Go port of laravel-lang/locales: locale codes, names, HTTP status text and validation attributes"
 lead = "The Laravel-Lang data packages in one module for Laravel for Go: the canonical code of each of the 129 locales, every locale's name in every language, localized HTTP status messages, localized validation attribute labels, and a service for installed locales, aliases and per-request locales. All data is compiled into the binary and tested against fixtures that PHP generates."
-install = "go get github.com/bowerbird-si/laravel-go-locales@v0.2.0"
+install = "go get github.com/bowerbird-si/laravel-go-locales@v0.3.0"
 
 [[feature]]
 title = "Every locale, by code"
