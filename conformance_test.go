@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/bowerbird-si/laravel-go-locales"
+	"github.com/bowerbird-si/laravel-go-locales/attributes"
+	"github.com/bowerbird-si/laravel-go-locales/httpstatuses"
 	"github.com/bowerbird-si/laravel-go-locales/internal/fixtures"
 )
 
@@ -131,8 +133,8 @@ func TestMain(m *testing.M) {
 	case extra > 0:
 		fmt.Fprintf(os.Stderr, "%d compared cases aren't in the fixtures\n", extra)
 		code = 1
-	case len(set) != 4147:
-		fmt.Fprintf(os.Stderr, "the fixtures hold %d cases, want 4,147\n", len(set))
+	case len(set) != 4573:
+		fmt.Fprintf(os.Stderr, "the fixtures hold %d cases, want 4,573\n", len(set))
 		code = 1
 	}
 	os.Exit(code)
@@ -163,8 +165,8 @@ func TestConformanceManifest(t *testing.T) {
 	if float64(len(set)) != manifest["cases"] {
 		t.Errorf("the fixtures hold %d cases by id; manifest.json says %v", len(set), manifest["cases"])
 	}
-	if manifest["cases"] != float64(4147) {
-		t.Errorf("manifest.json counts %v cases; the owner released 4,147", manifest["cases"])
+	if manifest["cases"] != float64(4573) {
+		t.Errorf("manifest.json counts %v cases; want 4,573", manifest["cases"])
 	}
 }
 
@@ -568,4 +570,167 @@ func TestConformanceNormalize(t *testing.T) {
 		c.equal(id, []any{locales.AcceptsInput(value), normalized})
 	}
 	c.want(10)
+}
+
+// --- http-statuses 20.3.1 (via library 20.3.1) ---
+
+func TestConformanceHTTPStatuses(t *testing.T) {
+	c := newCompare(t)
+
+	c.equal("http-statuses:locales", httpstatuses.Locales())
+	c.equal("http-statuses:keys", httpstatuses.Keys())
+	c.equal("http-statuses:message-keys", httpstatuses.MessageKeys())
+
+	for _, locale := range httpstatuses.Locales() {
+		codes := httpstatuses.All(locale)
+		codePairs := make([][2]string, len(codes))
+		for i, entry := range codes {
+			codePairs[i] = [2]string{entry.Key, entry.Value}
+		}
+		c.equal("http-statuses:codes:"+locale, codePairs)
+
+		msgs := httpstatuses.Messages(locale)
+		msgPairs := make([][2]string, len(msgs))
+		for i, entry := range msgs {
+			msgPairs[i] = [2]string{entry.Key, entry.Value}
+		}
+		c.equal("http-statuses:messages:"+locale, msgPairs)
+	}
+
+	// Single-key and numeric-code lookups, including unknownError/0/520.
+	codeLookups := []struct {
+		id     string
+		locale string
+		code   int
+	}{
+		{"http-statuses:lookup:en:200", "en", 200},
+		{"http-statuses:lookup:fr:404", "fr", 404},
+		{"http-statuses:lookup:fr:0", "fr", 0},
+		{"http-statuses:lookup:fr:520", "fr", 520},
+		{"http-statuses:lookup:de:418", "de", 418},
+		{"http-statuses:lookup:ja:503", "ja", 503},
+		{"http-statuses:lookup:ar:403", "ar", 403},
+	}
+	for _, tc := range codeLookups {
+		got, ok := httpstatuses.Code(tc.locale, tc.code)
+		if !ok {
+			t.Errorf("%s: Code(%q, %d) returned ok=false", tc.id, tc.locale, tc.code)
+		}
+		c.equal(tc.id, got)
+	}
+	gotUnknown, ok := httpstatuses.Get("fr", httpstatuses.UnknownErrorKey)
+	if !ok {
+		t.Error("http-statuses:lookup:fr:unknownError returned ok=false")
+	}
+	c.equal("http-statuses:lookup:fr:unknownError", gotUnknown)
+	if fallback := httpstatuses.CodeOrUnknown("fr", 999); fallback != gotUnknown {
+		t.Errorf("CodeOrUnknown(fr, 999) = %q, want %q", fallback, gotUnknown)
+	}
+
+	// English phrase (http-statuses.json) lookups.
+	for _, tc := range []struct {
+		id     string
+		locale string
+		phrase string
+	}{
+		{"http-statuses:message:en:Unknown Error", "en", "Unknown Error"},
+		{"http-statuses:message:fr:Not Found", "fr", "Not Found"},
+		{"http-statuses:message:de:I'm a teapot", "de", "I'm a teapot"},
+	} {
+		got, ok := httpstatuses.Message(tc.locale, tc.phrase)
+		if !ok {
+			t.Errorf("%s: Message(%q, %q) returned ok=false", tc.id, tc.locale, tc.phrase)
+		}
+		c.equal(tc.id, got)
+	}
+
+	// Fallbacks to en for unknown, empty, null, "0" and path-like locales.
+	for _, tc := range []struct {
+		id     string
+		locale string
+	}{
+		{"http-statuses:fallback:unknown:404", "qwerty"},
+		{"http-statuses:fallback:empty:404", ""},
+		{"http-statuses:fallback:null:404", ""},
+		{"http-statuses:fallback:zero:404", "0"},
+		{"http-statuses:fallback:path:404", "../en"},
+	} {
+		got, ok := httpstatuses.Code(tc.locale, 404)
+		if !ok {
+			t.Errorf("%s: Code(%q, 404) returned ok=false", tc.id, tc.locale)
+		}
+		c.equal(tc.id, got)
+	}
+	gotFallbackMsg, ok := httpstatuses.Message("qwerty", "Not Found")
+	if !ok {
+		t.Error("http-statuses:fallback:unknown:message:Not Found returned ok=false")
+	}
+	c.equal("http-statuses:fallback:unknown:message:Not Found", gotFallbackMsg)
+
+	// Missing status codes, keys, and phrases.
+	nullable := func(val string, ok bool) any {
+		if !ok {
+			return nil
+		}
+		return val
+	}
+	c.equal("http-statuses:missing:en:999", nullable(httpstatuses.Code("en", 999)))
+	c.equal("http-statuses:missing:fr:not-a-code", nullable(httpstatuses.Get("fr", "not-a-code")))
+	c.equal("http-statuses:missing:fr:message:Not A Real Status", nullable(httpstatuses.Message("fr", "Not A Real Status")))
+
+	c.want(2*129 + 23)
+}
+
+// --- attributes 20.3.1 (via library 20.3.1) ---
+
+func TestConformanceAttributes(t *testing.T) {
+	c := newCompare(t)
+
+	c.equal("attributes:locales", attributes.Locales())
+	c.equal("attributes:keys", attributes.Keys())
+
+	for _, locale := range attributes.Locales() {
+		entries := attributes.All(locale)
+		pairs := make([][2]string, len(entries))
+		for i, entry := range entries {
+			pairs[i] = [2]string{entry.Key, entry.Value}
+		}
+		c.equal("attributes:all:"+locale, pairs)
+	}
+
+	for _, tc := range []struct {
+		id     string
+		locale string
+		key    string
+	}{
+		{"attributes:lookup:en:affiliate_url", "en", "affiliate_url"},
+		{"attributes:lookup:fr:first_name", "fr", "first_name"},
+		{"attributes:lookup:fr:password_confirmation", "fr", "password_confirmation"},
+		{"attributes:lookup:fr:email", "fr", "email"},
+		{"attributes:lookup:de:date_of_birth", "de", "date_of_birth"},
+		{"attributes:lookup:es:postal_code", "es", "postal_code"},
+		{"attributes:lookup:ja:address", "ja", "address"},
+		{"attributes:fallback:unknown:first_name", "qwerty", "first_name"},
+		{"attributes:fallback:empty:email", "", "email"},
+		{"attributes:fallback:null:password", "", "password"},
+		{"attributes:fallback:zero:email", "0", "email"},
+		{"attributes:fallback:path:email", "../en", "email"},
+	} {
+		got, ok := attributes.Get(tc.locale, tc.key)
+		if !ok {
+			t.Errorf("%s: Get(%q, %q) returned ok=false", tc.id, tc.locale, tc.key)
+		}
+		c.equal(tc.id, got)
+	}
+
+	nullable := func(val string, ok bool) any {
+		if !ok {
+			return nil
+		}
+		return val
+	}
+	c.equal("attributes:missing:en:nonexistent_field", nullable(attributes.Get("en", "nonexistent_field")))
+	c.equal("attributes:missing:fr:nonexistent_field", nullable(attributes.Get("fr", "nonexistent_field")))
+
+	c.want(129 + 16)
 }

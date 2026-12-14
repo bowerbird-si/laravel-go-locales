@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"slices"
 
 	"github.com/bowerbird-si/laravel-go-locales"
@@ -104,4 +105,42 @@ func Example_aliases() {
 	// de-DE de de-DE
 	// [de-DE en fr]
 	// true true
+}
+
+// Use the same locale for status messages and validation labels.
+func ExampleHTTPStatus() {
+	app, err := laravel.New(laravel.Options{
+		Config:   laraveltest.Config(),
+		Env:      config.NewEnv(map[string]string{"APP_LOCALE": "fr"}),
+		Packages: []laravel.Package{laravellocales.New()},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer app.Close()
+
+	ctx := app.Context(context.Background())
+	message, _ := laravellocales.HTTPStatus(ctx, 404)
+	fmt.Println(message)
+	fmt.Println(laravellocales.AttributeLabel(ctx, "first_name"))
+	// Output:
+	// Non trouvé
+	// prénom
+}
+
+// Supply a localized status message to the framework's error renderer.
+func ExampleAbort() {
+	app, err := laravel.New(laravel.Options{
+		Config:   laraveltest.Config(),
+		Env:      config.NewEnv(map[string]string{"APP_LOCALE": "fr"}),
+		Packages: []laravel.Package{laravellocales.New()},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer app.Close()
+
+	response := laravellocales.Abort(app.Context(context.Background()), http.StatusNotFound)
+	fmt.Println(response.Status)
+	// Output: 404
 }

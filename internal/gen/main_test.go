@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -93,7 +94,7 @@ func expectCommits(t *testing.T, native, list string) {
 // generateAt runs gen on both checkouts, by path.
 func generateAt(t *testing.T, native, list string) map[string][]byte {
 	t.Helper()
-	outputs, err := generate(native, list)
+	outputs, _, err := generateNames(native, list)
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
@@ -246,7 +247,7 @@ func TestGenerateStopsAtWhatItCannotTrust(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			native, list := commit(t, test.native), commit(t, test.list)
 			expectCommits(t, native, list)
-			if _, err := generate(native, list); err == nil || !strings.Contains(err.Error(), test.want) {
+			if _, _, err := generateNames(native, list); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("generate gave %v, want an error that says %q", err, test.want)
 			}
 		})
@@ -257,12 +258,12 @@ func TestGenerateStopsAtWhatItCannotTrust(t *testing.T) {
 func TestGenerateRefusesAnotherCommitAndNoCheckout(t *testing.T) {
 	native, list := packages(t)
 	gitIn(t, native, "commit", "-q", "--allow-empty", "-m", "later")
-	if _, err := generate(native, list); err == nil || !strings.Contains(err.Error(), "pinned "+nativePin.pkg+" "+nativePin.version) {
+	if _, _, err := generateNames(native, list); err == nil || !strings.Contains(err.Error(), "pinned "+nativePin.pkg+" "+nativePin.version) {
 		t.Errorf("a checkout at another commit gave %v, want the pinned release named", err)
 	}
 	plain := t.TempDir()
 	write(t, plain, nativeFixture)
-	if _, err := generate(plain, list); err == nil || !strings.Contains(err.Error(), "not a Git checkout") {
+	if _, _, err := generateNames(plain, list); err == nil || !strings.Contains(err.Error(), "not a Git checkout") {
 		t.Errorf("a directory with the release's files and no Git gave %v, want it refused", err)
 	}
 }
@@ -270,7 +271,7 @@ func TestGenerateRefusesAnotherCommitAndNoCheckout(t *testing.T) {
 // -check fails for a file that differs and for one that's missing, and passes for what gen wrote.
 func TestCheckOutputs(t *testing.T) {
 	native, list := packages(t)
-	outputs, err := generate(native, list)
+	outputs, _, err := generateNames(native, list)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,5 +297,133 @@ func TestCheckOutputs(t *testing.T) {
 	}
 	if err := checkOutputs(root, outputs); err == nil || !strings.Contains(err.Error(), bundlePath+" differs") {
 		t.Errorf("checkOutputs on a changed bundle gave %v, want it named", err)
+	}
+}
+
+func TestTranslationParsers(t *testing.T) {
+	php := `<?php return ['404' => 'Not Found', '418' => 'I\'m a teapot', '0' => 'Not Found'];`
+	jsonSource := `{"I'm a teapot":"I'm a teapot","Not Found":"Not Found"}`
+	keys, messages, err := parseStatuses([]byte(php), []byte(jsonSource))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := [][2]string{{"404", "Not Found"}, {"418", "I'm a teapot"}, {"0", "Not Found"}}; !slices.Equal(keys, want) {
+		t.Errorf("status keys = %v, want %v", keys, want)
+	}
+	if want := []string{"I'm a teapot", "Not Found"}; !slices.Equal(messages, want) {
+		t.Errorf("message keys = %v, want %v", messages, want)
+	}
+	for _, invalid := range []string{
+		`{"Not Found":"missing","I'm a teapot":"I'm a teapot"}`,
+		`{"Not Found":"Not Found"}`,
+		`{"Not Found":"Not Found","I'm a teapot":"I'm a teapot","Extra":"Extra"}`,
+		`{"Not Found":"Not Found","I'm a teapot":"I'm a teapot","Not Found":"Not Found"}`,
+		jsonSource + "}",
+	} {
+		if _, _, err := parseStatuses([]byte(php), []byte(invalid)); err == nil {
+			t.Errorf("accepted invalid status JSON %s", invalid)
+		}
+	}
+
+	attr := `<?php return ['attributes' => ['a\'b' => 'one\\two\q', 'email' => 'email',],];`
+	pairs, err := parseAttributes([]byte(attr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := [][2]string{{"a'b", `one\two\q`}, {"email", "email"}}; !slices.Equal(pairs, want) {
+		t.Errorf("attributes = %v, want %v", pairs, want)
+	}
+	for _, invalid := range []string{
+		`<?php return ['attributes' => ['x' => 'one', 'x' => 'two',],];`,
+		`<?php return ['attributes' => ['x' => 'one', 'y' => 17,],];`,
+		`<?php return ['attributes' => ['x' => 'one' 'y' => 'two',],];`,
+		`<?php return ['attributes' => ['x' => '',],];`,
+	} {
+		if _, err := parseAttributes([]byte(invalid)); err == nil {
+			t.Errorf("accepted invalid attributes PHP %s", invalid)
+		}
+	}
+}
+
+func pinFixture(t *testing.T, p *pin, files map[string]string) string {
+	t.Helper()
+	before := *p
+	t.Cleanup(func() { *p = before })
+	dir := commit(t, files)
+	p.commit = gitIn(t, dir, "rev-parse", "HEAD")
+	return dir
+}
+
+func TestGenerateTranslationBundles(t *testing.T) {
+	native, list := packages(t)
+	statuses := pinFixture(t, &statusesPin, map[string]string{
+		"LICENSE.md": listLicenceText,
+		statusPHP:    `<?php return ['0' => 'Unknown Error', '404' => 'Not Found'];`,
+		statusJSON:   `{"Not Found":"Not Found","Unknown Error":"Unknown Error"}`,
+	})
+	attributes := pinFixture(t, &attributesPin, map[string]string{
+		"LICENSE.md": listLicenceText,
+		attributePHP: `<?php return ['attributes' => ['affiliate_url' => 'affiliate URL', 'email' => 'email',],];`,
+	})
+	library := pinFixture(t, &libraryPin, map[string]string{
+		"LICENSE.md":              listLicenceText,
+		"locales/en/default.json": `{}`,
+		"locales/fr/default.json": `{"Not Found":"Non trouvé","affiliate URL":"URL d'affiliation","email":"<e-mail>"}`,
+	})
+	paths := checkouts{native, list, statuses, attributes, library}
+	write(t, library, map[string]string{"locales/fr/default.json": "not JSON"})
+	outputs, err := generate(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outputs) != 7 {
+		t.Fatalf("generated %d files, want seven", len(outputs))
+	}
+	root := t.TempDir()
+	if err := writeOutputs(root, outputs); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkOutputs(root, outputs); err != nil {
+		t.Fatal(err)
+	}
+	wantBundles := map[string]string{
+		statusBundlePath: `{"keys":[["0","Unknown Error"],["404","Not Found"]],"message_keys":["Not Found","Unknown Error"],"locales":{"en":["Not Found","Unknown Error"],"fr":["Non trouvé","Unknown Error"]}}`,
+		attrBundlePath:   `{"keys":["affiliate_url","email"],"locales":{"en":["affiliate URL","email"],"fr":["URL d'affiliation","<e-mail>"]}}`,
+	}
+	for path, want := range wantBundles {
+		compressed, err := os.ReadFile(filepath.Join(root, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(gunzip(t, compressed)); got != want {
+			t.Errorf("%s contains %s, want %s", path, got, want)
+		}
+	}
+	if err := os.Remove(filepath.Join(root, statusBundlePath)); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkOutputs(root, outputs); err == nil || !strings.Contains(err.Error(), statusBundlePath) {
+		t.Errorf("missing status bundle: got %v", err)
+	}
+
+	paths.library = pinFixture(t, &libraryPin, map[string]string{
+		"LICENSE.md": listLicenceText, "locales/en/default.json": `{}`, "locales/de/default.json": `{}`,
+	})
+	if _, err := generate(paths); err == nil || !strings.Contains(err.Error(), "library locales differ") {
+		t.Errorf("different library locale set: got %v", err)
+	}
+	paths.library = pinFixture(t, &libraryPin, map[string]string{
+		"LICENSE.md": listLicenceText, "locales/en/default.json": `{}`, "locales/fr/default.json": `{"Not Found":""}`,
+	})
+	if _, err := generate(paths); err == nil || !strings.Contains(err.Error(), "empty translation") {
+		t.Errorf("empty translation: got %v", err)
+	}
+	paths.library = library
+	if _, err := generate(paths); err == nil || !strings.Contains(err.Error(), "pinned "+libraryPin.pkg) {
+		t.Errorf("unmatched library commit: got %v", err)
+	}
+	paths.library = pinFixture(t, &libraryPin, map[string]string{"LICENSE.md": "Proprietary"})
+	if _, err := generate(paths); err == nil || !strings.Contains(err.Error(), "MIT") {
+		t.Errorf("unlicensed library: got %v", err)
 	}
 }

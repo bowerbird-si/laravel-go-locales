@@ -1,5 +1,5 @@
-tagline = "Go port of laravel-lang/locales: locale codes, names in every language, installed locales and aliases"
-lead = "The three locale packages of Laravel-Lang in one module for Laravel for Go: the canonical code of each of the 129 locales, the name of every locale as every locale writes it, and a service that tells which locales are installed and protected, resolves aliases and sets the locale of a request. The data is compiled into the binary and tested against fixtures that the PHP packages generate."
+tagline = "Go port of laravel-lang/locales: locale codes, names, HTTP status text and validation attributes"
+lead = "The Laravel-Lang data packages in one module for Laravel for Go: the canonical code of each of the 129 locales, every locale's name in every language, localized HTTP status messages, localized validation attribute labels, and a service for installed locales, aliases and per-request locales. All data is compiled into the binary and tested against fixtures that PHP generates."
 install = "go get github.com/bowerbird-si/laravel-go-locales@v0.2.0"
 
 [[feature]]
@@ -9,6 +9,14 @@ text = "One constant per canonical locale of Laravel-Lang, from af to zu, with t
 [[feature]]
 title = "Names in every language"
 text = "Each locale named in every other locale, plus the native names. Data in the binary, in three sort orders."
+
+[[feature]]
+title = "Localized HTTP status text"
+text = "The httpstatuses subpackage holds 78 status keys and 76 English phrases in 129 locales, with lookup by status code, key or phrase and fallback to English."
+
+[[feature]]
+title = "Validation attribute labels"
+text = "The attributes subpackage holds 127 form field labels in 129 locales, ready for go.laravel.com/validation field labels."
 
 [[feature]]
 title = "Installed and protected locales"
@@ -21,6 +29,10 @@ text = "Set the locale on the context of the current request, job or command, an
 [[example]]
 title = "Ask for a locale"
 code = "french, _ := laravellocales.Info(ctx, \"fr\")\nfmt.Println(french.Native, french.Localized)"
+
+[[example]]
+title = "HTTP status text and attribute labels"
+code = "status, _ := laravellocales.HTTPStatus(ctx, 404)\nlabel := laravellocales.AttributeLabel(ctx, \"first_name\")\n// status == \"Non trouvé\", label == \"prénom\" in French"
 
 [[example]]
 title = "The names, without an application"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,8 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/routing"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 )
 
@@ -404,4 +407,111 @@ func TestTheHelpersNeedTheApplication(t *testing.T) {
 		}
 	}()
 	laravellocales.Current(context.Background(), true)
+}
+
+// setQueryLocale changes only the request carrying a locale parameter.
+func setQueryLocale(r *web.Request, next web.Next) *web.Response {
+	locale := r.URL.Query().Get("locale")
+	if locale == "" {
+		return next(r)
+	}
+	ctx, _, err := laravellocales.Set(r, locale)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return next(r.WithContext(ctx))
+}
+
+func TestAbortUsesTheRequestLocale(t *testing.T) {
+	root := t.TempDir()
+	makeEntries(t, filepath.Join(root, "lang"), []string{"file:fr.json"})
+	var notFound web.Handler = func(r *web.Request) *web.Response {
+		return laravellocales.Abort(r, http.StatusNotFound)
+	}
+	routes := laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
+		route.Get("/missing", notFound).Middleware(web.MiddlewareFunc(setQueryLocale))
+		route.Get("/forbidden", func(r *web.Request) *web.Response {
+			return laravellocales.Abort(r, http.StatusForbidden)
+		}).Middleware(web.MiddlewareFunc(setQueryLocale))
+	}}
+	client := application(t, root, laravel.Options{Routes: routes})
+	client.GetJSON("/missing?locale=fr").AssertStatus(http.StatusNotFound).AssertJSONPath("message", "Non trouvé")
+	client.Get("/missing?locale=fr").AssertStatus(http.StatusNotFound).AssertSee("Not Found").AssertDontSee("Non trouvé")
+	client.Get("/forbidden?locale=fr").AssertStatus(http.StatusForbidden).AssertSee("Interdit")
+	client.GetJSON("/missing").AssertStatus(http.StatusNotFound).AssertJSONPath("message", "Not Found")
+}
+
+type localizedForm struct {
+	Email string `json:"email"`
+	Note  string `json:"note"`
+}
+
+func (f *localizedForm) Rules(r *web.Request) (validation.Rules, error) {
+	emailRequired := rule.Required
+	if laravellocales.Current(r, false) == "fr" {
+		emailRequired = rule.Required.Message("Le champ :attribute est obligatoire.")
+	}
+	return validation.For(f,
+		rule.Field(&f.Email, emailRequired).Label(laravellocales.AttributeLabel(r, "email")),
+		rule.Field(&f.Note, rule.Required).Label(laravellocales.AttributeLabel(r, "custom_note_label")),
+	), nil
+}
+
+func TestValidationUsesTheRequestLocaleForLabels(t *testing.T) {
+	root := t.TempDir()
+	makeEntries(t, filepath.Join(root, "lang"), []string{"file:fr.json"})
+	routes := laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
+		route.Post("/contact", func(r *web.Request) *web.Response {
+			if _, err := r.Validate[localizedForm](); err != nil {
+				return web.Fail(err)
+			}
+			return web.Text("Saved")
+		}).Middleware(web.MiddlewareFunc(setQueryLocale))
+	}}
+	client := application(t, root, laravel.Options{Routes: routes})
+	client.PostJSON("/contact?locale=fr", map[string]any{}).AssertStatus(http.StatusUnprocessableEntity).
+		AssertJSONPath("errors.email", []string{"Le champ e-mail est obligatoire."}).
+		AssertJSONPath("errors.note", []string{"The note field is required."})
+	client.PostJSON("/contact", map[string]any{}).AssertStatus(http.StatusUnprocessableEntity).
+		AssertJSONPath("errors.email", []string{"The email field is required."})
+}
+
+func TestDataHelpersUseTheCanonicalLocaleAndApplicationFallback(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
+			cfg.Aliases = locales.Aliases{{Canonical: "fr", Alias: "fr-FR"}}
+		})},
+	}, laraveltest.Env(map[string]string{
+		"APP_BASE_PATH": t.TempDir(), "APP_LOCALE": "invalid", "APP_FALLBACK_LOCALE": "fr-FR",
+	}))
+	ctx := client.Context()
+	code, codeOK := laravellocales.HTTPStatus(ctx, 404)
+	key, keyOK := laravellocales.HTTPStatusKey(ctx, "0")
+	message, messageOK := laravellocales.HTTPStatusMessage(ctx, "Not Found")
+	label, labelOK := laravellocales.Attribute(ctx, "email")
+	for _, check := range []struct {
+		name, got, want string
+		ok              bool
+	}{
+		{"HTTPStatus", code, "Non trouvé", codeOK},
+		{"HTTPStatusKey", key, "Erreur inconnue", keyOK},
+		{"HTTPStatusMessage", message, "Non trouvé", messageOK},
+		{"Attribute", label, "e-mail", labelOK},
+	} {
+		if !check.ok || check.got != check.want {
+			t.Errorf("%s = %q, %t, want %q, true", check.name, check.got, check.ok, check.want)
+		}
+	}
+	if got := laravellocales.HTTPStatusOrUnknown(ctx, 999); got != "Erreur inconnue" {
+		t.Errorf("unknown status = %q", got)
+	}
+	if got := laravellocales.HTTPStatuses(ctx); len(got) != 78 || got[0].Value != "Erreur inconnue" {
+		t.Errorf("unexpected statuses: %v", got)
+	}
+	if got := laravellocales.HTTPStatusMessages(ctx); len(got) != 76 || got[0].Value != "Un dépassement de délai s'est produit" {
+		t.Errorf("unexpected messages: %v", got)
+	}
+	if got := laravellocales.Attributes(ctx); len(got) != 127 || got[0].Value != "adresse" {
+		t.Errorf("unexpected attributes: %v", got)
+	}
 }

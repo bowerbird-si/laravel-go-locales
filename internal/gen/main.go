@@ -1,16 +1,18 @@
 // Command gen builds the bundled data and the generated tables of this module.
 //
-// It reads two of the PHP packages this module ports, each from a Git checkout at the release
+// It reads the PHP packages this module bundles, each from a Git checkout at the release
 // pinned below, and writes:
 //
 //   - data/native-names.json.gz: the JSON files of laravel-lang/native-locale-names, each as the
 //     pairs of code and name in the file's own order, keyed by its display locale;
 //   - data/PROVENANCE.json: where those files came from, and the hashes of them and of the bundle;
+//   - httpstatuses/data/ and attributes/data/: translated data and its provenance;
 //   - locale_gen.go: the Locale constants, in the order PHP declares the cases.
 //
 // Run it from the module root, with a checkout of each package at its pinned commit:
 //
-//	LOCALES_NATIVE_NAMES=/path/to/native-locale-names LOCALES_LOCALE_LIST=/path/to/locale-list go run ./internal/gen
+//	go run ./internal/gen -native-names /path/to/native-locale-names -locale-list /path/to/locale-list \
+//	    -http-statuses /path/to/http-statuses -attributes /path/to/attributes -library /path/to/library
 //	go run ./internal/gen -check   # fails when the committed files are not what gen would write
 //
 // The data of laravel-lang/locale-names is not bundled: every row of it is two rows of
@@ -59,7 +61,7 @@ var (
 	}
 	listPin = pin{
 		pkg:     "laravel-lang/locale-list",
-		version: "20.2.0",
+		version: "20.3.1",
 		commit:  "a8c832b7f5c0eadc649c075c25f84be811348a6a",
 		url:     "https://github.com/Laravel-Lang/locale-list",
 		licence: "LICENSE.md",
@@ -82,30 +84,43 @@ var identifier = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 // caseDeclaration is a case of PHP's backed enum: a name and its string value.
 var caseDeclaration = regexp.MustCompile(`\bcase\s+(\w+)\s*=\s*'([^']+)';`)
 
-// mitLicence is what both packages' licence files say of their licence.
+// mitLicence is what the packages' licence files say of their licence.
 var mitLicence = []byte("MIT License")
 
 func main() {
-	native := flag.String("native-names", os.Getenv("LOCALES_NATIVE_NAMES"), "Git checkout of "+nativePin.pkg+" "+nativePin.version+" at its pinned commit (default: $LOCALES_NATIVE_NAMES)")
-	list := flag.String("locale-list", os.Getenv("LOCALES_LOCALE_LIST"), "Git checkout of "+listPin.pkg+" "+listPin.version+" at its pinned commit (default: $LOCALES_LOCALE_LIST)")
+	native := checkoutFlag("native-names", "LOCALES_NATIVE_NAMES", nativePin)
+	list := checkoutFlag("locale-list", "LOCALES_LOCALE_LIST", listPin)
+	statuses := checkoutFlag("http-statuses", "LOCALES_HTTP_STATUSES", statusesPin)
+	attributes := checkoutFlag("attributes", "LOCALES_ATTRIBUTES", attributesPin)
+	library := checkoutFlag("library", "LOCALES_LIBRARY", libraryPin)
 	check := flag.Bool("check", false, "compare the committed files with what gen would write, and write nothing")
 	flag.Parse()
-	if *native == "" || *list == "" {
+	paths := checkouts{*native, *list, *statuses, *attributes, *library}
+	if slices.Contains([]string{paths.native, paths.list, paths.statuses, paths.attributes, paths.library}, "") {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*native, *list, *check); err != nil {
+	if err := run(paths, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "gen: "+err.Error())
 		os.Exit(1)
 	}
 }
 
-func run(nativeDir, listDir string, check bool) error {
+type checkouts struct {
+	native, list, statuses, attributes, library string
+}
+
+func checkoutFlag(name, env string, p pin) *string {
+	help := fmt.Sprintf("Git checkout of %s %s at its pinned commit (default: $%s)", p.pkg, p.version, env)
+	return flag.String(name, os.Getenv(env), help)
+}
+
+func run(paths checkouts, check bool) error {
 	root, err := moduleRoot()
 	if err != nil {
 		return err
 	}
-	outputs, err := generate(nativeDir, listDir)
+	outputs, err := generate(paths)
 	if err != nil {
 		return err
 	}
@@ -148,51 +163,71 @@ type output struct {
 	data []byte
 }
 
-// generate reads both packages at their pinned commits and builds every generated file.
-func generate(nativeDir, listDir string) ([]output, error) {
-	native, err := verify(nativeDir, nativePin)
+// generate reads the packages at their pinned commits and builds every generated file.
+func generate(paths checkouts) ([]output, error) {
+	outputs, enum, err := generateNames(paths.native, paths.list)
 	if err != nil {
 		return nil, err
+	}
+	translations, err := generateTranslations(paths.statuses, paths.attributes, paths.library, enum)
+	if err != nil {
+		return nil, err
+	}
+	outputs = append(outputs, translations...)
+	sortOutputs(outputs)
+	return outputs, nil
+}
+
+func sortOutputs(outputs []output) {
+	slices.SortFunc(outputs, func(a, b output) int { return strings.Compare(a.path, b.path) })
+}
+
+// generateNames builds the native names and Locale table and returns the enum for checking the
+// library's locale set.
+func generateNames(nativeDir, listDir string) ([]output, [][2]string, error) {
+	native, err := verify(nativeDir, nativePin)
+	if err != nil {
+		return nil, nil, err
 	}
 	list, err := verify(listDir, listPin)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := checkLicence(native); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := checkLicence(list); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	files, err := nativeNames(native)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	enumSource, err := list.readFile("src/Locale.php")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	enum, err := localeEnum(enumSource, files)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	text, err := bundleText(files)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	bundle, err := gzipBytes(text)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	provenance, err := provenanceDoc(files, enumSource, text, bundle)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	table, err := localeTable(enum)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	outputs := []output{
@@ -200,8 +235,8 @@ func generate(nativeDir, listDir string) ([]output, error) {
 		{path: provenancePath, data: provenance},
 		{path: tablePath, data: table},
 	}
-	slices.SortFunc(outputs, func(a, b output) int { return strings.Compare(a.path, b.path) })
-	return outputs, nil
+	sortOutputs(outputs)
+	return outputs, enum, nil
 }
 
 // verify checks that dir is a Git checkout of the release p names, at p's commit, and returns it

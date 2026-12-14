@@ -160,3 +160,67 @@ It prints `fr en fr`, `true fr-FR` and `[en fr-FR] true`.
 reports what changed, without an event: what follows the change is up to the caller.
 `ProjectRoot` names the directory the entries of the language directory may lead to; when it is
 empty, that is the language directory itself.
+
+## Localize validation field labels
+
+**Goal:** fill `:attribute` in `go.laravel.com/validation` error messages with the current locale's
+label from `laravel-lang/attributes`.
+
+**Setup:** implement `Rules(r *web.Request) (validation.Rules, error)` on the form struct so the
+validation rules can read the request's locale.
+
+```go
+type signupForm struct {
+	Email string `json:"email"`
+}
+
+func (f *signupForm) Rules(r *web.Request) (validation.Rules, error) {
+	return validation.For(f,
+		rule.Field(&f.Email, rule.Required).Label(laravellocales.AttributeLabel(r, "email")),
+	), nil
+}
+```
+
+```go
+route.Post("/signup", func(r *web.Request) *web.Response {
+	if _, err := r.Validate[signupForm](); err != nil {
+		return web.Fail(err)
+	}
+	return web.NoContent()
+})
+```
+
+With `APP_LOCALE=fr`, a missing `email` field produces `"The e-mail field is required."` (verified
+by `TestValidationUsesTheRequestLocaleForLabels` in `laravellocales/laravel_test.go`).
+
+**How it works and pitfalls:**
+
+- `go.laravel.com` v0.3.0 has no global validation attribute resolver hook, so labels are attached per
+  field with `.Label(...)`.
+- `laravellocales.AttributeLabel(r, key)` resolves aliases and falls back to `APP_FALLBACK_LOCALE`
+  or `"en"`. For a key outside the 127 bundled attributes, it returns `""`, which lets
+  `go.laravel.com/validation` keep its own default field label.
+
+## Localized HTTP status responses
+
+**Goal:** return a JSON error response (or 403 HTML page) with the current locale's HTTP status
+message from `laravel-lang/http-statuses`.
+
+**Setup:** register `laravellocales.New()` and call `laravellocales.Abort(r, status)` in handlers.
+
+```go
+route.Get("/missing", func(r *web.Request) *web.Response {
+	return laravellocales.Abort(r, http.StatusNotFound)
+})
+```
+
+With `APP_LOCALE=fr` and `Accept: application/json`, `GET /missing` returns status 404 with
+`{"message":"Non trouvé"}`.
+
+**How it works and pitfalls:**
+
+- `laravellocales.Abort(r, status)` calls `web.Abortf(status, "%s", laravellocales.HTTPStatusOrUnknown(r, status))`.
+- For non-403 HTML error pages, `go.laravel.com/web` renders its internal English reason phrases
+  instead of `Error.Message`. To localize HTML error pages for 404, 500 and other codes, register
+  custom error views or a `web.Errors.Render` handler that formats
+  `laravellocales.HTTPStatusOrUnknown(r, web.StatusOf(err))`.

@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/bowerbird-si/laravel-go-locales"
+	"github.com/bowerbird-si/laravel-go-locales/attributes"
+	"github.com/bowerbird-si/laravel-go-locales/httpstatuses"
 	"github.com/bowerbird-si/laravel-go-locales/internal/fixtures"
 )
 
@@ -103,5 +105,32 @@ func TestTheBundleIsWhatItsRecordSays(t *testing.T) {
 	}
 	if natives := len(bundle[locales.NativeDisplay]); len(locales.Values()) != natives {
 		t.Errorf("the Locale table has %d locales and the bundle's native file has %d", len(locales.Values()), natives)
+	}
+
+	// Verify the httpstatuses and attributes bundles also match manifest.json.
+	for name, rawProv := range map[string]string{
+		"httpstatuses": httpstatuses.Provenance(),
+		"attributes":   attributes.Provenance(),
+	} {
+		var prov struct {
+			Sources []struct {
+				Package string `json:"package"`
+				Version string `json:"version"`
+				Commit  string `json:"commit"`
+				License string `json:"license"`
+			} `json:"sources"`
+		}
+		if err := json.Unmarshal([]byte(rawProv), &prov); err != nil {
+			t.Fatalf("%s provenance: %v", name, err)
+		}
+		for _, src := range prov.Sources {
+			if src.License != "MIT" {
+				t.Errorf("%s source %s says license %q, want MIT", name, src.Package, src.License)
+			}
+			if packages[src.Package] != src.Version || commits[src.Package] != src.Commit {
+				t.Errorf("%s comes from %s %s at %s; manifest.json has %v at %v",
+					name, src.Package, src.Version, src.Commit, packages[src.Package], commits[src.Package])
+			}
+		}
 	}
 }

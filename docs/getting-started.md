@@ -11,7 +11,8 @@ go get github.com/bowerbird-si/laravel-go-locales
 ```
 
 Use Go 1.27 or later. For names and codes without a framework, import the root
-package `locales` alone. The `laravellocales` adapter requires `go.laravel.com` v0.3.0.
+package `locales` alone; import `httpstatuses` or `attributes` for localized HTTP status messages
+and validation attribute labels. The `laravellocales` adapter requires `go.laravel.com` v0.3.0.
 
 ## Register the package
 
@@ -93,4 +94,5 @@ the locale and the fallback of the `Application` it was given.
 ## Next
 
 [Locales and names](locales.md) explains the lists the service gives and how the locale of a
-request is kept; [Configuration](configuration.md) has the settings.
+request is kept; [HTTP statuses and validation attributes](http-statuses-and-attributes.md) covers
+localized status text and form field labels; [Configuration](configuration.md) has the settings.

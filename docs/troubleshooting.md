@@ -77,3 +77,27 @@ a context that has none: `context.Background()`, or a context made before the ap
 **Fix:** pass the request, or the ctx that a handler, job, listener or command received. Outside
 an application altogether, use the root package with a `locales.Application` of its own; see
 [Without Laravel for Go](cookbook.md#without-laravel-for-go).
+
+## `httpstatuses` or `attributes` returns English for a configured alias
+
+**Symptom:** `httpstatuses.Code("fr-FR", 404)` or `attributes.Get("fr-FR", "email")` returns the
+English string instead of French.
+
+**Cause:** the framework-free `httpstatuses` and `attributes` packages accept canonical
+Laravel-Lang codes only (such as `"fr"` or `"pt_BR"`) and fall back to `"en"` for unknown codes.
+Application aliases live in `locales.Service` / `laravellocales`.
+
+**Fix:** inside Laravel for Go, call `laravellocales.HTTPStatus(ctx, 404)` and
+`laravellocales.Attribute(ctx, "email")`, which resolve aliases automatically. Outside Laravel,
+pass the canonical code from `service.Current(ctx, false)` or `service.FromAlias(ctx, alias)`.
+
+## HTML error pages still show English after `laravellocales.Abort`
+
+**Symptom:** `laravellocales.Abort(r, http.StatusNotFound)` returns French JSON
+(`{"message":"Non trouvé"}`), but a browser HTML request still renders `"404 Not Found"`.
+
+**Cause:** `go.laravel.com/web` renders `Error.Message` on JSON responses and 403 HTML pages, but
+uses its internal English reason phrases on all other built-in HTML error pages.
+
+**Fix:** provide custom error views or register a `web.Errors.Render` handler that looks up the
+localized status phrase with `laravellocales.HTTPStatusOrUnknown(r, web.StatusOf(err))`.

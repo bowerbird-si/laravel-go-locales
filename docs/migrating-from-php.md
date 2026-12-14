@@ -1,6 +1,6 @@
 # Migrating from PHP
 
-This page maps each call of the PHP packages to Go, for code moving from `laravel-lang/locales`, `laravel-lang/locale-list` and `laravel-lang/native-locale-names`. It ends with every deliberate difference.
+This page maps each call of the PHP packages to Go, for code moving from `laravel-lang/locales`, `laravel-lang/locale-list`, `laravel-lang/native-locale-names`, `laravel-lang/http-statuses` and `laravel-lang/attributes`. It ends with every deliberate difference.
 
 ## Calls
 
@@ -42,6 +42,16 @@ facade does. Each takes the context of the request, job or command. The service 
 | `Locales::acceptsInput($value)` | `locales.AcceptsInput(value)` |
 | `Locales::normalize($value)` | `locales.Normalize(value)` |
 | `config('localization_main.aliases')` | `laravellocales.Config.Aliases` |
+| `__('http-statuses.404', locale: 'fr')` | `httpstatuses.Code("fr", 404)` or `httpstatuses.Get("fr", "404")` |
+| `__('http-statuses.404')` | `laravellocales.HTTPStatus(ctx, 404)` |
+| `__('http-statuses.unknownError')` | `laravellocales.HTTPStatusOrUnknown(ctx, status)` or `laravellocales.HTTPStatusKey(ctx, httpstatuses.UnknownErrorKey)` |
+| `__('Not Found', locale: 'fr')` | `httpstatuses.Message("fr", "Not Found")` |
+| `__('Not Found')` | `laravellocales.HTTPStatusMessage(ctx, "Not Found")` |
+| `__('http-statuses', locale: 'fr')` | `httpstatuses.All("fr")` |
+| `abort(404, __('http-statuses.404'))` | `laravellocales.Abort(r, http.StatusNotFound)` |
+| `__('validation.attributes.email', locale: 'fr')` | `attributes.Get("fr", "email")` |
+| `__('validation.attributes.email')` | `laravellocales.Attribute(ctx, "email")` or `laravellocales.AttributeLabel(ctx, "email")` |
+| `__('validation.attributes', locale: 'fr')` | `attributes.All("fr")` |
 
 A few of them, side by side:
 
@@ -112,6 +122,15 @@ Every difference is listed in the README. The ones that belong to one ability ar
   error that matches `locales.ErrUnknownLocale`.
 - **Aliases with no consistent order.** Aliases such as `"2"`, `"10"` and `"1a"` have no order
   PHP's `sort()` defines; the port's lists keep the same values in the order of an insertion sort.
+- **No `lang:add` / `lang:update` publisher commands.** In PHP, `laravel-lang/http-statuses` and
+  `laravel-lang/attributes` are published into `lang/<locale>/` files by `laravel-lang/publisher`.
+  Here the translated data is compiled into the `httpstatuses` and `attributes` packages, with
+  fallback to English (`en`) for unknown or empty locales.
+- **Manual validation and HTML error wiring.** `go.laravel.com` v0.3.0 has no global validation
+  attribute resolver and renders built-in English reason phrases on non-403 HTML error pages. Pass
+  `laravellocales.AttributeLabel(r, key)` to `rule.Field(...).Label(...)`, and use
+  `laravellocales.Abort(r, status)` (plus custom error views or `web.Errors.Render` for HTML error
+  pages). See [HTTP statuses and validation attributes](http-statuses-and-attributes.md).
 
 ## Traps
 

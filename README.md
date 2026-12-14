@@ -1,17 +1,21 @@
 # laravel-go-locales
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-locales/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-locales/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-locales) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-locales/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%204%2C147%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-locales/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-locales/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-locales) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-locales/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%204%2C573%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Go port of [`laravel-lang/locales`](https://github.com/Laravel-Lang/locales),
-[`laravel-lang/locale-list`](https://github.com/Laravel-Lang/locale-list) and
-[`laravel-lang/native-locale-names`](https://github.com/Laravel-Lang/native-locale-names): the canonical
+[`laravel-lang/locale-list`](https://github.com/Laravel-Lang/locale-list),
+[`laravel-lang/native-locale-names`](https://github.com/Laravel-Lang/native-locale-names),
+[`laravel-lang/http-statuses`](https://github.com/Laravel-Lang/http-statuses) and
+[`laravel-lang/attributes`](https://github.com/Laravel-Lang/attributes): the canonical
 code of every locale the Laravel-Lang project publishes, the name of each locale as every locale writes it,
-and a service that tells which locales are installed and protected, resolves aliases and sets the locale.
-It runs on Laravel for Go and on plain Go: the `locales` package holds the data and the service, and the
-`laravellocales` package installs them in an application. The names are compiled into the binary, and the
-tests compare every list with fixtures that the PHP packages generate.
+localized HTTP status messages, localized validation attribute labels, and a service that tells which
+locales are installed and protected, resolves aliases and sets the locale.
+It runs on Laravel for Go and on plain Go: the root `locales` package holds the locale codes, names and
+service; the `httpstatuses` and `attributes` subpackages hold the HTTP status text and validation field
+labels without a framework; and `laravellocales` installs them in an application. All data is compiled into
+the binary, and the tests compare every list and lookup with fixtures that the PHP packages generate.
 
 **Status:** alpha. The API may still change before 1.0.
 
@@ -85,24 +89,27 @@ ctx, switched, err := laravellocales.Set(r, "de-CH")
 
 The running version of the first calls is `Example` in
 [`laravellocales/example_test.go`](laravellocales/example_test.go), and the package is built there as above, in
-`Example_aliases`. CI compiles and runs both. The [guide](docs/index.md) covers the names, the lists, the
-aliases and the event.
+`Example_aliases`. For localized HTTP status text and validation attribute labels, see `ExampleHTTPStatus`
+and `ExampleAbort` there, or import the framework-free `httpstatuses` and `attributes` subpackages directly.
+CI compiles and runs every example. The [guide](docs/index.md) covers the names, the lists, HTTP status
+text, validation attribute labels, the aliases and the event.
 
 ## PHP parity
 
 <!-- kit:parity -->
-Follows [laravel-lang/locales](https://github.com/Laravel-Lang/locales) 20.2.0 (commit `bb32600286b8`).
+Follows [laravel-lang/locales](https://github.com/Laravel-Lang/locales) 20.3.1 (commit `bb32600286b8`).
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 45 | 39 | 6 | 0 | 4,147 | 2026-12-11 |
+| full | 58 | 52 | 6 | 0 | 4,573 | 2026-12-14 |
 
 Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-locales/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
 
 The fixtures are the lists, the lookups and the outcomes that the pinned PHP environment produces with the
-three packages and `laravel-lang/locale-names`, whose objects `Locales::info()` returns: every display
-locale in every sort order, every method in thirteen applications, and every kind of argument.
+Laravel-Lang packages: every display locale in every sort order, every method in thirteen applications,
+every kind of argument, and the published HTTP status messages and validation attribute labels across all
+129 locales.
 
 ## Differences from PHP
 
@@ -166,6 +173,18 @@ One is a limit of PHP's own sort:
   from its own sort algorithm. The port's lists keep the same values, in the order of an insertion sort,
   which ends where a sort that demands a total order would fail.
 
+Two apply to HTTP status text and validation attribute labels:
+
+- **Compiled data instead of published files.** PHP publishes `http-statuses.php`, `http-statuses.json` and
+  `validation.php` (`attributes`) into `lang/<locale>/` via `laravel-lang/publisher`. The port compiles the
+  same data into the `httpstatuses` and `attributes` packages with English (`en`) fallback for unknown or
+  empty locales.
+- **Manual wiring for validation labels and HTML error pages.** `go.laravel.com` v0.3.0 has no global
+  validation attribute resolver hook and renders built-in English reason phrases on non-403 HTML error
+  pages. Pass `laravellocales.AttributeLabel(r, key)` to `rule.Field(...).Label(...)`, and use
+  `laravellocales.Abort(r, status)` for localized JSON responses and 403 pages (or a custom error view /
+  `web.Errors.Render` for other HTML error pages).
+
 Getters drop PHP's `get` prefix, and [Migrating from PHP](docs/migrating-from-php.md) maps every call.
 
 ## Installation and configuration
@@ -193,8 +212,9 @@ to do with a locale that comes from a request. The guide has the rest:
 
 - [Getting started](docs/getting-started.md): install, register, the first calls.
 - [Locales and names](docs/locales.md): the codes, the names, the lists and the locale of a request.
+- [HTTP statuses and validation attributes](docs/http-statuses-and-attributes.md): localized status text, field labels and Laravel for Go wiring.
 - [Configuration](docs/configuration.md): the settings and the language directory.
-- [Cookbook](docs/cookbook.md): a language picker, switching languages, names in the visitor's language.
+- [Cookbook](docs/cookbook.md): a language picker, localized validation labels, localized errors, switching languages.
 - [Migrating from PHP](docs/migrating-from-php.md): each PHP call and its Go equivalent.
 - [Troubleshooting](docs/troubleshooting.md).
 
@@ -206,11 +226,12 @@ to do with a locale that comes from a request. The guide has the rest:
 | `github.com/bowerbird-si/laravel-go-locales` | `go.laravel.com` v0.3.0 | v0.3.0 | v0.3.0 | 1.27 |
 <!-- /kit:compatibility -->
 
-The `locales` package imports the standard library only; `laravellocales` adds Laravel for Go. The core is
-tested on 64-bit platforms and on 32-bit ones (`GOARCH=386`).
+The `locales`, `httpstatuses` and `attributes` packages import the standard library only; `laravellocales`
+adds Laravel for Go. The framework-free packages are tested on 64-bit platforms and on 32-bit ones
+(`GOARCH=386`).
 
 <!-- kit:counts -->
-67 tests · 4,147 PHP fixtures (counted by `kit readme`)
+91 tests · 4,573 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
@@ -229,11 +250,14 @@ sure, open an issue first.
 
 ## Credits
 
-Based on [`laravel-lang/locales`](https://github.com/Laravel-Lang/locales) 20.2.0,
-[`laravel-lang/locale-list`](https://github.com/Laravel-Lang/locale-list) 20.2.0 and
-[`laravel-lang/native-locale-names`](https://github.com/Laravel-Lang/native-locale-names) 2.10.0, all MIT,
+Based on [`laravel-lang/locales`](https://github.com/Laravel-Lang/locales) 20.3.1,
+[`laravel-lang/locale-list`](https://github.com/Laravel-Lang/locale-list) 20.3.1,
+[`laravel-lang/native-locale-names`](https://github.com/Laravel-Lang/native-locale-names) 2.10.0,
+[`laravel-lang/http-statuses`](https://github.com/Laravel-Lang/http-statuses) 20.3.1,
+[`laravel-lang/attributes`](https://github.com/Laravel-Lang/attributes) 20.3.1 and
+[`laravel-lang/library`](https://github.com/Laravel-Lang/library) 20.3.1, all MIT,
 which supply the API and all of the data, and on the `LocaleData` objects of
-[`laravel-lang/locale-names`](https://github.com/Laravel-Lang/locale-names) 20.2.0. Their licence notices
+[`laravel-lang/locale-names`](https://github.com/Laravel-Lang/locale-names) 20.3.1. Their licence notices
 are in [NOTICE](NOTICE).
 
 ## Status and licence
