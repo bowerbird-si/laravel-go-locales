@@ -189,7 +189,7 @@ Four apply to HTTP status text and validation attribute labels:
   Go's `httpstatuses.Get`/`Code`/`Message` and `attributes.Get` return `("", false)`;
   `httpstatuses.CodeOrUnknown` returns the locale's `"unknownError"` message, and
   `laravellocales.AttributeLabel` returns `""` so `go.laravel.com/validation` keeps its default field label.
-- **Manual wiring for validation labels and HTML error pages.** `go.laravel.com` v0.3.0 has no global
+- **Manual wiring for validation labels and HTML error pages.** `go.laravel.com` v0.4.0 has no global
   validation attribute resolver hook and renders built-in English reason phrases on non-403 HTML error
   pages. Pass `laravellocales.AttributeLabel(r, key)` to `rule.Field(...).Label(...)`, and use
   `laravellocales.Abort(r, status)` for localized JSON responses and 403 pages (or a custom error view /
@@ -233,7 +233,7 @@ to do with a locale that comes from a request. The guide has the rest:
 <!-- kit:compatibility -->
 | Module | Framework | Lowest supported | Latest tested | Go |
 | --- | --- | --- | --- | --- |
-| `github.com/bowerbird-si/laravel-go-locales` | `go.laravel.com` v0.3.0 | v0.3.0 | v0.3.0 | 1.27 |
+| `github.com/bowerbird-si/laravel-go-locales` | `go.laravel.com` v0.4.0 | v0.4.0 | v0.4.0 | 1.27 |
 <!-- /kit:compatibility -->
 
 The `locales`, `httpstatuses` and `attributes` packages import the standard library only; `laravellocales`

@@ -12,7 +12,7 @@ go get github.com/bowerbird-si/laravel-go-locales
 
 Use Go 1.27 or later. For names and codes without a framework, import the root
 package `locales` alone; import `httpstatuses` or `attributes` for localized HTTP status messages
-and validation attribute labels. The `laravellocales` adapter requires `go.laravel.com` v0.3.0.
+and validation attribute labels. The `laravellocales` adapter requires `go.laravel.com` v0.4.0.
 
 ## Register the package
 
