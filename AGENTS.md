@@ -2,7 +2,7 @@
 
 Go port of laravel-lang/locales, laravel-lang/locale-list, laravel-lang/native-locale-names, laravel-lang/http-statuses and laravel-lang/attributes: available, installed and protected locales, locale aliases, native and localized locale names, HTTP status messages and validation attribute labels for Laravel for Go.
 
-This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/8d1719ee1612d41561656d1bdb8b1aab4ecc51ed/STANDARDS.md)
+This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/6aa6f9934da10a61a5b448ea89f2edb409e0c0c2/STANDARDS.md)
 at the kit commit pinned in `kit.toml`. The skills in `.agents/skills/` teach the workflows; read the
 matching one before you start:
 
