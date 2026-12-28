@@ -195,8 +195,9 @@ by `TestValidationUsesTheRequestLocaleForLabels` in `laravellocales/laravel_test
 
 **How it works and pitfalls:**
 
-- `go.laravel.com` v0.3.0 has no global validation attribute resolver hook, so labels are attached per
-  field with `.Label(...)`.
+- `go.laravel.com` v0.7.0 has no Go validation attribute resolver hook (its validator translates
+  default labels through `go.laravel.com/lang`, which this package does not register with), so labels
+  are attached per field with `.Label(...)`.
 - `laravellocales.AttributeLabel(r, key)` resolves aliases and falls back to `APP_FALLBACK_LOCALE`
   or `"en"`. For a key outside the 127 bundled attributes, it returns `""`, which lets
   `go.laravel.com/validation` keep its own default field label.

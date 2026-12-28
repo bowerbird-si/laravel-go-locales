@@ -52,3 +52,11 @@ alongside `locales` and `laravellocales`.
   and `-check` verifies byte-for-byte reproducibility.
 - Any upstream re-pin updates `internal/gen/translations.go`, regenerates the bundles, and updates
   the shared parity fixtures from `laravel-rust-locales`.
+
+## Note (2026-12-28)
+
+Laravel for Go v0.5.0 added `go.laravel.com/lang`, and `go.laravel.com/validation` translates
+default field labels through it. In `go.laravel.com` v0.7.0, there is still no Go validation
+attribute resolver callback hook, and non-403 HTML error pages still render English phrases from
+`internal/reason.Phrase`. `laravel-go-locales` v0.5.0 does not register translations with
+`go.laravel.com/lang` yet.

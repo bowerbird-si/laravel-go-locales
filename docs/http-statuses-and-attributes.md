@@ -84,8 +84,10 @@ Available helpers on `laravellocales`:
 
 ### Wiring into validation and HTTP errors
 
-`go.laravel.com` v0.3.0 has no global validation attribute resolver and no locale-aware HTTP reason
-phrase hook, so two manual steps apply when wiring these labels into framework responses:
+`go.laravel.com` v0.7.0 has no Go validation attribute resolver hook (its validator translates
+default labels through `go.laravel.com/lang`, which this package does not register with) and no
+locale-aware HTTP reason phrase hook, so two manual steps apply when wiring these labels into
+framework responses:
 
 1. **Validation field labels.** Implement `Rules(r *web.Request) (validation.Rules, error)` on your
    form struct and pass `laravellocales.AttributeLabel(r, "<key>")` to `.Label(...)`:

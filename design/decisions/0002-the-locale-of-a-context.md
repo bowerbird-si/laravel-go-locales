@@ -32,3 +32,10 @@ event dispatcher with the context `Set` returned.
 - There is no lock and no shared state: a `Service` is safe for any number of goroutines.
 - When the framework ships an application locale, the adapter's `Application` can read it from
   the context instead of the configuration, and the root package stays as it is.
+
+## Note (2026-12-28)
+
+Laravel for Go v0.5.0 added `config.App.Locale`, `config.App.FallbackLocale`, and
+`go.laravel.com/lang`. In `laravel-go-locales` v0.5.0 (requiring `go.laravel.com` v0.7.0),
+`laravellocales` does not read them yet and still reads `APP_LOCALE` and `APP_FALLBACK_LOCALE`
+into its own `Application` and context state.

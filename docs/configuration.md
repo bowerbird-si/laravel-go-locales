@@ -14,9 +14,10 @@ changes them after the environment was read.
 | `LangPath` | none | `resources/lang` when it exists, else `lang` in the base path | The directory of the application's translations. PHP: `lang_path()`. |
 | `Aliases` | none | empty | A canonical code with the name the application uses for it. PHP: `localization_main.aliases`. |
 
-Laravel for Go has no application locale of its own, so this package holds it. The two variables
-are read when the application starts. The other two settings are set in code, in
-`bootstrap/app.go`:
+Laravel for Go has `config.App.Locale`, `config.App.FallbackLocale`, and `go.laravel.com/lang`;
+this package does not read them yet and holds its own settings from `APP_LOCALE` and
+`APP_FALLBACK_LOCALE`. The two variables are read when the application starts. The other two
+settings are set in code, in `bootstrap/app.go`:
 
 ```go
 laravellocales.New(func(cfg *laravellocales.Config, env *config.Env) {

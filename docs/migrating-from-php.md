@@ -95,8 +95,8 @@ Every difference is listed in the README. The ones that belong to one ability ar
 - **The locale is set on a context.** `laravellocales.Set` returns the context that carries the
   locale for the rest of the request, job or command, and dispatches `LocaleUpdated`. PHP changes
   the locale of the whole process. The next request starts with `APP_LOCALE` again.
-- **No reload.** `Locales::reload()` forgets the translator; Laravel for Go has none, and the names
-  are already in memory.
+- **No reload.** `Locales::reload()` forgets PHP's translator. Laravel for Go has `go.laravel.com/lang`;
+  this package's names are already in memory and do not read it.
 - **No file helpers.** `Path::resolve()`, `Path::exists()`, `Filesystem::load()` and
   `Filesystem::store()` have no file to work on. An empty or unknown locale gives the native names
   in both; a path in the locale, such as `../data/en`, gives the native names here and reaches
@@ -133,8 +133,9 @@ Every difference is listed in the README. The ones that belong to one ability ar
 - **Missing keys return `("", false)`.** Laravel's `Translator::get()` echoes an unfound key such
   as `"http-statuses.999"` or `"validation.attributes.nonexistent_field"`. Go returns `("", false)`
   (or `"unknownError"` via `httpstatuses.CodeOrUnknown`, and `""` via `laravellocales.AttributeLabel`).
-- **Manual validation and HTML error wiring.** `go.laravel.com` v0.3.0 has no global validation
-  attribute resolver and renders built-in English reason phrases on non-403 HTML error pages. Pass
+- **Manual validation and HTML error wiring.** `go.laravel.com` v0.7.0 has no Go validation
+  attribute resolver hook (its validator translates default labels through `go.laravel.com/lang`,
+  which this package does not register with) and renders built-in English reason phrases on non-403 HTML error pages. Pass
   `laravellocales.AttributeLabel(r, key)` to `rule.Field(...).Label(...)`, and use
   `laravellocales.Abort(r, status)` (plus custom error views or `web.Errors.Render` for HTML error
   pages). See [HTTP statuses and validation attributes](http-statuses-and-attributes.md).
