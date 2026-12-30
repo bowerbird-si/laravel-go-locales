@@ -6,6 +6,20 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** Locale switches now affect Laravel translations in the same request by default.
+
+### Migration from 0.5
+
+Before, changing the translator left the locale service unchanged. After upgrading, use one switch.
+
+Pass the context returned by `laravellocales.Set(ctx, "fr")` to `lang.Get` and `lang.Locale`.
+Conversely, `laravellocales.Current(lang.WithLocale(ctx, "fr"), false)` reads French.
+The package checks installed languages on a switch. Laravel can select any language.
+A different default set in the package keeps the two languages separate. In that case,
+use both setters or move the default to the application to share one language.
+
 ## [0.5.0] - 2026-12-28
 
 Requires `go.laravel.com` v0.7.0 (was v0.4.0).

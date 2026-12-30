@@ -16,6 +16,7 @@ import (
 	"github.com/bowerbird-si/laravel-go-locales/laravellocales"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/lang"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/routing"
 	"go.laravel.com/validation"
@@ -265,6 +266,12 @@ func TestSetChangesTheLocaleOfTheContext(t *testing.T) {
 
 	request := client.Context()
 	next, switched, err := laravellocales.Set(request, "en")
+	if lang.Locale(next) != "en" || lang.Locale(request) != "fr" {
+		t.Fatal("locale switch escaped the returned context")
+	}
+	if got := laravellocales.Current(lang.WithLocale(next, "fr"), false); got != "fr" {
+		t.Fatalf("framework switch = %q", got)
+	}
 	if !switched || err != nil {
 		t.Fatalf("Set of en switched %v with %v", switched, err)
 	}

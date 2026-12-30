@@ -7,6 +7,7 @@ import (
 	"github.com/bowerbird-si/laravel-go-locales"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/lang"
 )
 
 // Package registers the locale service. Its zero value installs the settings PHP ships: en as
@@ -40,23 +41,25 @@ type service struct {
 // value serves several applications.
 func (p Package) Register(app *laravel.Registrar) error {
 	env := app.Env()
-	cfg := Config{}
-	cfg.read(env)
+	settings := app.Config().App
+	cfg := Config{Locale: settings.Locale, FallbackLocale: settings.FallbackLocale}
 	for _, configure := range p.configure {
 		if configure != nil {
 			configure(&cfg, env)
 		}
 	}
 	base := app.Config().App.BasePath
-	lang := cfg.langPath(base)
-	app.Services(&service{
-		locales: locales.New(locales.Application{
-			Locale:         cfg.Locale,
-			FallbackLocale: cfg.FallbackLocale,
-			LangPath:       lang,
-			ProjectRoot:    cfg.projectRoot(base, lang),
-		}, cfg.Aliases),
-	})
+	path := cfg.langPath(base)
+	svc := locales.New(locales.Application{
+		Locale:         cfg.Locale,
+		FallbackLocale: cfg.FallbackLocale,
+		LangPath:       path,
+		ProjectRoot:    cfg.projectRoot(base, path),
+	}, cfg.Aliases)
+	if cfg.Locale == settings.Locale {
+		svc = svc.WithLanguage(lang.Locale, lang.WithLocale)
+	}
+	app.Services(&service{locales: svc})
 	return nil
 }
 

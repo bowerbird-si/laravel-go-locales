@@ -35,9 +35,11 @@ The helpers of the `laravellocales` package work anywhere inside the application
 job, a command or a listener. Each takes the context of the request, job or command.
 
 ```go
+settings := laraveltest.Config()
+settings.App.Locale, settings.App.FallbackLocale = "fr", "de"
 app, err := laravel.New(laravel.Options{
-	Config: laraveltest.Config(),
-	Env:    config.NewEnv(map[string]string{"APP_LOCALE": "fr", "APP_FALLBACK_LOCALE": "de"}),
+	Config: settings,
+	Env: config.NewEnv(nil),
 	Packages: []laravel.Package{
 		laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
 			cfg.LangPath = "../testdata/lang"

@@ -4,6 +4,12 @@ This page lists every setting of the package: the locale and the fallback locale
 
 ## Settings
 
+Pass the context returned by `laravellocales.Set(ctx, "fr")` to `lang.Get` and `lang.Locale`.
+Conversely, `laravellocales.Current(lang.WithLocale(ctx, "fr"), false)` reads French.
+The package checks installed languages on a switch. Laravel can select any language.
+A different default set in the package keeps the two languages separate. In that case,
+use both setters or move the default to the application to share one language.
+
 The settings live in one type, `laravellocales.Config`. The function given to `laravellocales.New`
 changes them after the environment was read.
 
@@ -14,9 +20,7 @@ changes them after the environment was read.
 | `LangPath` | none | `resources/lang` when it exists, else `lang` in the base path | The directory of the application's translations. PHP: `lang_path()`. |
 | `Aliases` | none | empty | A canonical code with the name the application uses for it. PHP: `localization_main.aliases`. |
 
-Laravel for Go has `config.App.Locale`, `config.App.FallbackLocale`, and `go.laravel.com/lang`;
-this package does not read them yet and holds its own settings from `APP_LOCALE` and
-`APP_FALLBACK_LOCALE`. The two variables are read when the application starts. The other two
+The other two
 settings are set in code, in `bootstrap/app.go`:
 
 ```go

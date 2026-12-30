@@ -21,10 +21,7 @@
 //	// PHP: Locales::installed()
 //	installed := laravellocales.Installed(r, true)
 //
-// Laravel for Go has config.App.Locale, config.App.FallbackLocale, and go.laravel.com/lang; this
-// package does not read them yet and holds its own context locale: the locale and
-// the fallback locale come from APP_LOCALE and APP_FALLBACK_LOCALE, [Set] changes the locale of
-// the current request, job or command, and the aliases are set in the [Config].
+// [Set] and lang.WithLocale share the returned context. Pass it to [Current] or lang.Get.
 //
 // [HTTPStatus] and [Abort] use the current request locale to look up messages
 // from PHP's laravel-lang/http-statuses. [AttributeLabel] supplies localized

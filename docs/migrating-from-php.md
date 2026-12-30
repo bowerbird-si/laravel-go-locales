@@ -95,8 +95,8 @@ Every difference is listed in the README. The ones that belong to one ability ar
 - **The locale is set on a context.** `laravellocales.Set` returns the context that carries the
   locale for the rest of the request, job or command, and dispatches `LocaleUpdated`. PHP changes
   the locale of the whole process. The next request starts with `APP_LOCALE` again.
-- **No reload.** `Locales::reload()` forgets PHP's translator. Laravel for Go has `go.laravel.com/lang`;
-  this package's names are already in memory and do not read it.
+- **No reload.** The package compiles names into the binary. Reloading Laravel translations
+  does not change those names.
 - **No file helpers.** `Path::resolve()`, `Path::exists()`, `Filesystem::load()` and
   `Filesystem::store()` have no file to work on. An empty or unknown locale gives the native names
   in both; a path in the locale, such as `../data/en`, gives the native names here and reaches

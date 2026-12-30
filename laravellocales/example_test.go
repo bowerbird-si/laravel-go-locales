@@ -17,9 +17,11 @@ import (
 // The quick start of the Laravel for Go adapter: the README shows this program, and CI runs it.
 // The language directory holds en.json and fr.json.
 func Example() {
+	settings := laraveltest.Config()
+	settings.App.Locale, settings.App.FallbackLocale = "fr", "de"
 	app, err := laravel.New(laravel.Options{
-		Config: laraveltest.Config(),
-		Env:    config.NewEnv(map[string]string{"APP_LOCALE": "fr", "APP_FALLBACK_LOCALE": "de"}),
+		Config: settings,
+		Env:    config.NewEnv(nil),
 		Packages: []laravel.Package{
 			laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
 				cfg.LangPath = "../testdata/lang"
@@ -77,9 +79,11 @@ func Example_languagePicker() {
 
 // PHP: 'aliases' => ['de' => 'de-DE']
 func Example_aliases() {
+	settings := laraveltest.Config()
+	settings.App.Locale, settings.App.FallbackLocale = "fr", "de"
 	app, err := laravel.New(laravel.Options{
-		Config: laraveltest.Config(),
-		Env:    config.NewEnv(map[string]string{"APP_LOCALE": "fr", "APP_FALLBACK_LOCALE": "de"}),
+		Config: settings,
+		Env:    config.NewEnv(nil),
 		Packages: []laravel.Package{
 			laravellocales.New(func(cfg *laravellocales.Config, _ *config.Env) {
 				cfg.LangPath = "../testdata/lang"
@@ -109,9 +113,11 @@ func Example_aliases() {
 
 // Use the same locale for status messages and validation labels.
 func ExampleHTTPStatus() {
+	settings := laraveltest.Config()
+	settings.App.Locale, settings.App.FallbackLocale = "fr", "de"
 	app, err := laravel.New(laravel.Options{
-		Config:   laraveltest.Config(),
-		Env:      config.NewEnv(map[string]string{"APP_LOCALE": "fr"}),
+		Config:   settings,
+		Env:      config.NewEnv(nil),
 		Packages: []laravel.Package{laravellocales.New()},
 	})
 	if err != nil {
@@ -130,9 +136,11 @@ func ExampleHTTPStatus() {
 
 // Supply a localized status message to the framework's error renderer.
 func ExampleAbort() {
+	settings := laraveltest.Config()
+	settings.App.Locale, settings.App.FallbackLocale = "fr", "de"
 	app, err := laravel.New(laravel.Options{
-		Config:   laraveltest.Config(),
-		Env:      config.NewEnv(map[string]string{"APP_LOCALE": "fr"}),
+		Config:   settings,
+		Env:      config.NewEnv(nil),
 		Packages: []laravel.Package{laravellocales.New()},
 	})
 	if err != nil {

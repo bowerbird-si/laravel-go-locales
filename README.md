@@ -21,6 +21,12 @@ the binary, and the tests compare every list and lookup with fixtures that the P
 
 ## Quick start
 
+Pass the context returned by `laravellocales.Set(ctx, "fr")` to `lang.Get` and `lang.Locale`.
+Conversely, `laravellocales.Current(lang.WithLocale(ctx, "fr"), false)` reads French.
+The package checks installed languages on a switch. Laravel can select any language.
+A different default set in the package keeps the two languages separate. In that case,
+use both setters or move the default to the application to share one language.
+
 ```sh
 go get github.com/bowerbird-si/laravel-go-locales
 ```
@@ -127,8 +133,8 @@ helpers have nothing to do:
 - **No sort helpers for other slices.** `Arr::sortBy()`, `Arr::sort()` and `Arr::ksort()` wrap PHP's
   `asort()` and `ksort()` for any array. Go sorts its own slices; `SortBy` gives the same three orders to
   the names.
-- **Nothing to reload.** `Locales::reload()` forgets PHP's translator. Laravel for Go has
-  `go.laravel.com/lang`; this package's names are already in memory and do not read it.
+- **No reload.** The package compiles names into the binary. Reloading Laravel translations
+  does not change those names.
 
 Four come from Go and from the framework:
 

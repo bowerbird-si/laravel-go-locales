@@ -7,7 +7,6 @@ import (
 
 	"github.com/bowerbird-si/laravel-go-locales"
 	"github.com/bowerbird-si/laravel-go-locales/internal/fspath"
-	"go.laravel.com/config"
 )
 
 // Config is the package's settings. [New] reads them from the environment; each function given to
@@ -32,15 +31,6 @@ type Config struct {
 	// localization_main.aliases, empty by default. It is set in code, never read from the
 	// environment.
 	Aliases locales.Aliases
-}
-
-// defaultLocale is what PHP's config/app.php falls back to.
-const defaultLocale = "en"
-
-// read reads the settings that come from the environment.
-func (c *Config) read(env *config.Env) {
-	c.Locale = env.String("APP_LOCALE", defaultLocale)
-	c.FallbackLocale = env.String("APP_FALLBACK_LOCALE", defaultLocale)
 }
 
 // langPath is the language directory the service reads: the configured one, or PHP's lang_path()

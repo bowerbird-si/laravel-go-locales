@@ -35,10 +35,12 @@ type Application struct {
 // installed locales are read from the language directory again. A Service changes nothing after
 // [New], so many goroutines can share one.
 type Service struct {
-	app     Application
-	aliases Aliases
-	index   *aliasIndex
-	names   *LocaleNames
+	readLocale  func(context.Context) string
+	writeLocale func(context.Context, string) context.Context
+	app         Application
+	aliases     Aliases
+	index       *aliasIndex
+	names       *LocaleNames
 }
 
 // New returns the service of an application with its aliases. PHP: the container builds MainService
@@ -51,6 +53,17 @@ func New(app Application, aliases Aliases) *Service {
 		index:   index,
 		names:   &LocaleNames{index: index},
 	}
+}
+
+// WithLanguage returns a copy using the application's context language, like
+// PHP's app()->getLocale() and app()->setLocale(). For example, pass lang.Locale
+// and lang.WithLocale when all callers have Laravel application contexts.
+func (s *Service) WithLanguage(read func(context.Context) string, write func(context.Context, string) context.Context) *Service {
+	copy := *s
+	if read != nil && write != nil {
+		copy.readLocale, copy.writeLocale = read, write
+	}
+	return &copy
 }
 
 // Application returns the application the service reads.
@@ -225,7 +238,11 @@ func (s *Service) Set(ctx context.Context, locale Arg) (context.Context, *Locale
 	if !ok || !s.IsInstalled(ctx, locale) {
 		return ctx, nil
 	}
-	return context.WithValue(ctx, localeKey{s}, code), &LocaleChange{Locale: code, Previous: s.localeOf(ctx)}
+	change := &LocaleChange{Locale: code, Previous: s.localeOf(ctx)}
+	if s.writeLocale != nil {
+		return s.writeLocale(ctx, code), change
+	}
+	return context.WithValue(ctx, localeKey{s}, code), change
 }
 
 // FromAlias returns the canonical code of a locale, and false for an empty code. PHP:
@@ -327,6 +344,9 @@ type localeKey struct {
 
 // localeOf is the application's locale for ctx: the one Set put on it, or the configured one.
 func (s *Service) localeOf(ctx context.Context) string {
+	if s.readLocale != nil {
+		return s.readLocale(ctx)
+	}
 	if locale, ok := ctx.Value(localeKey{s}).(string); ok {
 		return locale
 	}
